@@ -78,6 +78,7 @@ main { padding-inline: 0; padding-block: 28px 200px; overflow-x: hidden; overflo
 .chap-sub { color: var(--ink-soft); font-size: 15px; margin: 0 0 28px; letter-spacing: .02em; }
 .inkwrap { position: relative; transform-origin: 0 0; padding-bottom: 48px; }
 .text { font-family: var(--serif); font-size: var(--fs); line-height: 1.95; word-break: keep-all; overflow-wrap: anywhere; text-align: justify; text-justify: inter-word; }
+.text.ragged { text-align: left; }
 .text p { margin: 0 0 .9em; }
 .text h3 { text-align: left;
   font-family: var(--sans); font-size: calc(var(--fs) * .72); font-weight: 700; color: var(--ink-soft);
@@ -507,10 +508,10 @@ function decInk(str) {
     return { c, w: +w / 10, p };
   });
 }
-function serial() { return { v: 1, fs: note.fs, w: note.w, ink: encInk(note.ink), marks: note.marks, t: Date.now() }; }
+function serial() { return { v: 1, fs: note.fs, w: note.w, al: note.al || null, ink: encInk(note.ink), marks: note.marks, t: Date.now() }; }
 function parse(d) {
   if (!d) return { marks: [], ink: [], fs: null, w: null };
-  return { marks: Array.isArray(d.marks) ? d.marks : [], ink: decInk(d.ink || ""), fs: d.fs || null, w: d.w || null };
+  return { marks: Array.isArray(d.marks) ? d.marks : [], ink: decInk(d.ink || ""), fs: d.fs || null, w: d.w || null, al: d.al || null };
 }
 
 let saveTimer = null, saving = Promise.resolve(), dirtyKey = null;
@@ -768,8 +769,13 @@ function redraw() {
   for (const s of note.ink) drawStroke(s);
   if (live) drawStroke(live);
 }
+// Phones line text up on the left (justified lines on a narrow screen leave wide gaps).
+// A chapter with pencil ink keeps the alignment it was written in, so the ink stays on its words.
+const phoneMQ = window.matchMedia("(max-width: 480px)");
+function curAlign() { return locked() ? (note.al || "justify") : (phoneMQ.matches ? "left" : "justify"); }
 function afterLayout() {
   if (live) return; // never move the page under the pencil mid-stroke
+  $("text").classList.toggle("ragged", curAlign() === "left");
   layoutSheet();
   sizeCanvas();
   const msg = [];
@@ -853,7 +859,7 @@ function endPointer(e, cancelled) {
   }
   if (!live) return;
   if (!cancelled) {
-    if (!note.ink.length) { note.fs = effFs(); note.w = CW; }
+    if (!note.ink.length) { note.fs = effFs(); note.w = CW; note.al = curAlign(); }
     note.ink.push(live); undoStack.push({ k: "ink", s: live }); changed();
   }
   live = null; afterLayout();
@@ -913,7 +919,7 @@ function undo() {
     for (const [i, s] of u.ink.slice().reverse()) note.ink.splice(Math.min(i, note.ink.length), 0, s);
     for (const [i, m] of u.marks.slice().reverse()) note.marks.splice(Math.min(i, note.marks.length), 0, m);
   }
-  if (!note.ink.length) { note.fs = null; note.w = null; }
+  if (!note.ink.length) { note.fs = null; note.w = null; note.al = null; }
   paintMarks(); afterLayout(); changed();
 }
 
@@ -1245,7 +1251,7 @@ $("findClose").onclick = closeFind;
 
 
 /* ---------- lock (password once per device) and decryption ---------- */
-const LOCK = { salt: "pLQ+sL9dUuq3EEtXuK2DqA==", iter: 250000, dv: "06ecf3ff" };
+const LOCK = { salt: "pLQ+sL9dUuq3EEtXuK2DqA==", iter: 250000, dv: "d3c6cfc4" };
 let aesKey = null;
 const b64 = { to: u => btoa(String.fromCharCode(...new Uint8Array(u))), from: s => Uint8Array.from(atob(s), c => c.charCodeAt(0)) };
 async function decryptBuf(buf) {
