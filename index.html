@@ -223,8 +223,16 @@ canvas.ink { position: absolute; left: 0; top: 0; pointer-events: none; touch-ac
 .sr mark { background: var(--hl-y); color: inherit; border-radius: 3px; padding: 0 1px; }
 .smore { margin-top: 12px; width: 100%; min-height: 52px; border-radius: 12px; border: 1px solid var(--rule); background: var(--sheet); font-size: 17px; cursor: pointer; }
 .v.flash { background: var(--accent-soft); border-radius: 4px; transition: background 1.2s; }
+.show-sm { display: none !important; }
 @media (max-width: 480px) {
   .hide-sm { display: none !important; }
+  .show-sm { display: inline-flex !important; }
+  /* Phones: the bar is tight, so buttons and gaps shrink a little to fit the 🔍 search button. */
+  .bar-in { padding: 8px 10px; gap: 5px; }
+  .fontrow { gap: 5px; }
+  .bar .icon { min-width: 40px; padding: 0 6px; }
+  .where { font-size: 17px; padding: 6px 2px; }
+  .where small.dn { display: none; }
   .grid { grid-template-columns: repeat(3, 1fr); }
   .grid.ch { grid-template-columns: repeat(5, 1fr); }
   :root { --fs: 22px; }
@@ -283,6 +291,7 @@ canvas.ink { position: absolute; left: 0; top: 0; pointer-events: none; touch-ac
       <button class="icon" id="fminus" aria-label="글자 작게">가−</button>
       <button class="icon" id="fplus" aria-label="글자 크게">가+</button>
       <button class="icon" id="night" aria-label="밤 모드 켜기">☾</button>
+      <button class="icon show-sm" id="findSm" aria-label="찾기">🔍</button>
       <button class="icon hide-sm" id="findTop" aria-label="찾기">찾기</button>
       <button class="icon hide-sm" id="planTop" aria-label="읽기표 열기">읽기표</button>
     </div>
@@ -1231,12 +1240,12 @@ $("findRes").addEventListener("click", e => {
 });
 $("findTabs").addEventListener("click", e => { const t = e.target.closest(".tab"); if (!t) return; scope = t.dataset.s; shown = 100; drawHits(); });
 $("findMore").onclick = () => { shown += 200; drawHits(); };
-$("findTop").onclick = $("findPick").onclick = openFind;
+$("findTop").onclick = $("findPick").onclick = $("findSm").onclick = openFind;
 $("findClose").onclick = closeFind;
 
 
 /* ---------- lock (password once per device) and decryption ---------- */
-const LOCK = { salt: "gcgScR3xPvPPkOPSnqpgUg==", iter: 250000, dv: "a1386a74" };
+const LOCK = { salt: "pLQ+sL9dUuq3EEtXuK2DqA==", iter: 250000, dv: "06ecf3ff" };
 let aesKey = null;
 const b64 = { to: u => btoa(String.fromCharCode(...new Uint8Array(u))), from: s => Uint8Array.from(atob(s), c => c.charCodeAt(0)) };
 async function decryptBuf(buf) {
