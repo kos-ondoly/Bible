@@ -769,10 +769,8 @@ function redraw() {
   for (const s of note.ink) drawStroke(s);
   if (live) drawStroke(live);
 }
-// Phones line text up on the left (justified lines on a narrow screen leave wide gaps).
-// A chapter with pencil ink keeps the alignment it was written in, so the ink stays on its words.
-const phoneMQ = window.matchMedia("(max-width: 480px)");
-function curAlign() { return locked() ? (note.al || "justify") : (phoneMQ.matches ? "left" : "justify"); }
+// Text is justified on every screen (kos prefers it). A chapter with pencil ink keeps the alignment it was written in.
+function curAlign() { return locked() ? (note.al || "justify") : "justify"; }
 function afterLayout() {
   if (live) return; // never move the page under the pencil mid-stroke
   $("text").classList.toggle("ragged", curAlign() === "left");
@@ -1251,7 +1249,7 @@ $("findClose").onclick = closeFind;
 
 
 /* ---------- lock (password once per device) and decryption ---------- */
-const LOCK = { salt: "pLQ+sL9dUuq3EEtXuK2DqA==", iter: 250000, dv: "8713960e" };
+const LOCK = { salt: "pLQ+sL9dUuq3EEtXuK2DqA==", iter: 250000, dv: "26b89d17" };
 let aesKey = null;
 const b64 = { to: u => btoa(String.fromCharCode(...new Uint8Array(u))), from: s => Uint8Array.from(atob(s), c => c.charCodeAt(0)) };
 async function decryptBuf(buf) {
