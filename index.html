@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="한자성경">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f6f7f5">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>국한문 개역개정 성경</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* Layout: one quiet reading column like a printed Bible page; a slim top bar holds the book/chapter switcher, a bottom tray holds the pens. */
+:root {
+  --paper: #f6f7f5;
+  --sheet: #ffffff;
+  --ink: #1e2329;
+  --ink-soft: #5d6670;
+  --rule: #dfe3e0;
+  --accent: #8a2d3b;      /* rubric red for verse numbers, like a printed Bible */
+  --accent-soft: #f3e6e8;
+  --chip: #eef0ee;
+  --pen-k: #1e2329; --pen-r: #c0392b; --pen-b: #1f5fbf;
+  --hl-y: rgba(255, 214, 10, .42); --hl-g: rgba(80, 200, 120, .34); --hl-p: rgba(255, 110, 170, .30); --hl-b: rgba(90, 170, 255, .32);
+  --ul-r: #c0392b; --ul-b: #1f5fbf; --ul-k: #1e2329;
+  --serif: "Noto Serif KR", "Apple SD Gothic Neo", "Batang", serif;
+  --sans: "Noto Sans KR", -apple-system, "Apple SD Gothic Neo", sans-serif;
+  --fs: 25px;
+  --read: #2f7d4f; --read-soft: #e3f1e8;
+  color-scheme: light;
+}
+/* Always paper-white unless the reader turns on night mode with the ☾ button. */
+:root.night {
+  --paper: #15171a; --sheet: #1b1e22; --ink: #e4e2dc; --ink-soft: #9aa1a8; --rule: #2c3036;
+  --accent: #e08a97; --accent-soft: #3a2328; --chip: #24282d;
+  --pen-k: #e4e2dc; --pen-r: #ff7b6b; --pen-b: #7fb2ff;
+  --hl-y: rgba(255, 214, 10, .30); --hl-g: rgba(80, 200, 120, .30); --hl-p: rgba(255, 110, 170, .30); --hl-b: rgba(90, 170, 255, .32);
+  --ul-r: #ff7b6b; --ul-b: #7fb2ff; --ul-k: #e4e2dc;
+  --read: #6fcf97; --read-soft: #1f3327;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--sans); margin: 0; -webkit-text-size-adjust: 100%; }
+button { font: inherit; color: inherit; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.bar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--rule);
+}
+.bar-in { max-width: 46rem; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 8px; }
+.where {
+  flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 6px 4px; cursor: pointer;
+  font-weight: 700; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.where small.dn { font-weight: 400; color: var(--ink-soft); font-size: 13px; margin-left: 6px; }
+.icon {
+  min-width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--rule); background: var(--sheet);
+  cursor: pointer; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; padding: 0 10px;
+}
+.icon:disabled { opacity: .35; cursor: default; }
+
+main { padding-inline: 0; padding-block: 28px 200px; overflow-x: hidden; overflow-x: clip; }
+/* The reading column keeps one fixed width (--cw) in both orientations, so pencil ink stays on the same words.
+   The writing sheet (.inkwrap) spans the whole screen width so the side margins can be written in too. */
+.page { margin: 0; }
+.col { width: min(var(--colw, 40rem), calc(100% - 32px)); margin-inline: auto; }
+.chap-title { font-family: var(--serif); font-weight: 600; font-size: calc(var(--fs) * 1.35); margin: 0 0 4px; text-wrap: balance; }
+.chap-sub { color: var(--ink-soft); font-size: 15px; margin: 0 0 28px; letter-spacing: .02em; }
+.inkwrap { position: relative; transform-origin: 0 0; padding-bottom: 48px; }
+.text { font-family: var(--serif); font-size: var(--fs); line-height: 1.95; word-break: keep-all; overflow-wrap: anywhere; text-align: justify; text-justify: inter-word; }
+.text p { margin: 0 0 .9em; }
+.text h3 { text-align: left;
+  font-family: var(--sans); font-size: calc(var(--fs) * .72); font-weight: 700; color: var(--ink-soft);
+  margin: 1.6em 0 .5em; letter-spacing: .02em;
+}
+.text h3:first-child { margin-top: 0; }
+.vn { color: var(--accent); font-family: var(--sans); font-size: .55em; font-weight: 700; vertical-align: .55em; margin: 0 .2em 0 .1em; font-variant-numeric: tabular-nums; }
+.hw { display: inline-block; }
+.fn { color: var(--ink-soft); font-family: var(--sans); font-size: .5em; vertical-align: .7em; }
+.marking .text { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: text; }
+.mk { -webkit-box-decoration-break: clone; box-decoration-break: clone; border-radius: 3px; }
+.mk.h.y { background: var(--hl-y); } .mk.h.g { background: var(--hl-g); } .mk.h.p { background: var(--hl-p); } .mk.h.b { background: var(--hl-b); }
+.mk.u { text-decoration-line: underline; text-decoration-thickness: 2.5px; text-underline-offset: .28em; text-decoration-skip-ink: none; }
+.mk.u.r { text-decoration-color: var(--ul-r); } .mk.u.b { text-decoration-color: var(--ul-b); } .mk.u.k { text-decoration-color: var(--ul-k); }
+.mk.preview { outline: 1px dashed var(--ink-soft); }
+canvas.ink { position: absolute; left: 0; top: 0; pointer-events: none; touch-action: pan-y; }
+.drawing canvas.ink { pointer-events: auto; cursor: crosshair; }
+.drawing.finger canvas.ink { touch-action: none; }
+.inkwarn {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 20px; padding: 12px 14px;
+  border: 1px solid var(--rule); border-radius: 12px; background: var(--sheet); font-size: 15px; color: var(--ink-soft);
+}
+.inkwarn[hidden], .inkwarn button[hidden] { display: none; }
+.inkwarn button { border: 1px solid var(--accent); color: var(--accent); background: none; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.notes { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--rule); color: var(--ink-soft); line-height: 1.7; font-family: var(--serif); font-size: 17px; }
+.notes div + div { margin-top: 4px; }
+.pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 40px; }
+.pager button {
+  flex: 1; min-height: 52px; border-radius: 12px; border: 1px solid var(--rule); background: var(--sheet);
+  cursor: pointer; font-size: 15px; padding: 8px 14px;
+}
+.pager button:disabled { visibility: hidden; }
+.status { color: var(--ink-soft); padding: 40px 0; text-align: center; line-height: 1.8; }
+.retry { margin-top: 18px; font: inherit; font-size: 20px; padding: 12px 28px; border-radius: 12px; border: 1px solid var(--line, #bbb); background: var(--paper, #fff); color: var(--ink, #111); }
+
+/* pen tray */
+.tray {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 15;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  border-top: 1px solid var(--rule);
+}
+.tray-in { max-width: 46rem; margin: 0 auto; padding: 8px 16px 10px; display: flex; flex-direction: column; gap: 8px; }
+.tools { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.tool {
+  min-height: 56px; border-radius: 12px; border: 1px solid var(--rule); background: var(--sheet); cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 14px; padding: 4px;
+}
+.tool b { font-size: 20px; line-height: 1; font-weight: 400; }
+.tool[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.tool:disabled { opacity: .35; cursor: default; }
+.subrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 44px; }
+.sw {
+  width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--rule); cursor: pointer; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.sw span { width: 26px; height: 26px; border-radius: 50%; display: block; }
+.sw[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--paper) inset; }
+.tog { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--ink-soft); cursor: pointer; min-height: 44px; }
+.tog input { width: 22px; height: 22px; accent-color: var(--accent); }
+.hint { font-size: 14px; color: var(--ink-soft); flex: 1; min-width: 12em; }
+.save { margin-left: auto; font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
+.save.bad { color: var(--accent); }
+
+/* picker sheet */
+.sheet {
+  position: fixed; inset: 0; z-index: 20; background: var(--paper); overflow-y: auto;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.sheet-in { max-width: 46rem; margin: 0 auto; padding-inline: 16px; padding-block: 12px 40px; }
+.sheet-head { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; background: var(--paper); padding: 6px 0 10px; z-index: 1; }
+.sheet-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabs { display: flex; gap: 6px; margin: 4px 0 16px; }
+.tab { border: 1px solid var(--rule); background: var(--sheet); border-radius: 999px; padding: 8px 18px; cursor: pointer; font-size: 15px; }
+.tab[aria-selected="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 8px; }
+.grid.ch { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); }
+.cell {
+  min-height: 52px; border-radius: 10px; border: 1px solid var(--rule); background: var(--sheet); cursor: pointer;
+  font-size: 15px; padding: 6px 8px; font-variant-numeric: tabular-nums;
+}
+.cell.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.cell.has::after { content: " ✎"; color: var(--accent); }
+.fontrow { display: flex; align-items: center; gap: 8px; }
+/* reading log: one green means "read" everywhere (chapter button, chapter grid, reading table) */
+.readrow { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 40px; }
+.readbtn {
+  flex: 2 1 16em; min-height: 64px; border-radius: 14px; border: 2px solid var(--read); background: var(--sheet); color: var(--read);
+  cursor: pointer; font-size: 20px; font-weight: 700; padding: 10px 18px;
+}
+.readbtn[aria-pressed="true"] { background: var(--read); color: var(--sheet); }
+.readbtn small { display: block; font-size: 14px; font-weight: 400; margin-top: 2px; }
+.planlink {
+  flex: 1 1 9em; min-height: 64px; border-radius: 14px; border: 1px solid var(--rule); background: var(--sheet);
+  cursor: pointer; font-size: 18px; padding: 10px 14px;
+}
+.readrow + .pager { margin-top: 14px; }
+.cell.read { background: var(--read-soft); border-color: var(--read); color: var(--read); }
+.cell.read::before { content: "✓ "; }
+.cell.read.on { font-weight: 700; box-shadow: 0 0 0 2px var(--accent) inset; }
+.sum { background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; padding: 16px 18px; margin: 0 0 14px; }
+.sum-big { font-size: 30px; font-weight: 700; color: var(--read); font-variant-numeric: tabular-nums; }
+.sum-big small { font-size: 17px; color: var(--ink-soft); font-weight: 400; margin-left: 6px; }
+.meter { height: 14px; border-radius: 999px; background: var(--chip); overflow: hidden; margin: 10px 0 12px; }
+.meter i { display: block; height: 100%; background: var(--read); border-radius: 999px; }
+.sum-rows { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 17px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.sum-rows b { color: var(--ink); }
+.plan-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 8px; }
+.plan-tools .tog { font-size: 17px; color: var(--ink); }
+.plan-tip { font-size: 15px; color: var(--ink-soft); }
+.ptest { font-size: 19px; margin: 26px 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
+.pbook { margin: 16px 0 0; }
+.pbhead { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; font-size: 18px; }
+.pbhead b { font-weight: 700; }
+.pbhead span { color: var(--ink-soft); font-size: 15px; font-variant-numeric: tabular-nums; }
+.pbhead span.done { color: var(--read); font-weight: 700; }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 5px; }
+.pc {
+  min-height: 46px; border-radius: 8px; border: 1px solid var(--rule); background: var(--sheet); cursor: pointer;
+  font-size: 15px; padding: 0; font-variant-numeric: tabular-nums; color: var(--ink-soft);
+}
+.pc.r { background: var(--read); border-color: var(--read); color: var(--sheet); font-weight: 700; }
+.pc.cur { box-shadow: 0 0 0 3px var(--accent); }
+.checking .pc { border-style: dashed; }
+.checking .pc.r { border-style: solid; }
+.fsearch { display: flex; gap: 8px; margin: 0 0 10px; }
+.fsearch input {
+  flex: 1; min-width: 0; font-size: 20px; padding: 10px 14px; border-radius: 12px; border: 2px solid var(--rule);
+  background: var(--sheet); color: var(--ink); font-family: var(--serif);
+}
+.fsearch input:focus { outline: none; border-color: var(--accent); }
+.fsearch button { min-height: 52px; padding: 0 20px; border-radius: 12px; border: 0; background: var(--accent); color: #fff; font-size: 18px; font-weight: 700; cursor: pointer; }
+.shelp { font-size: 15px; color: var(--ink-soft); line-height: 1.7; margin: 0 0 14px; }
+.shelp b { color: var(--ink); font-weight: 500; }
+.sstat { font-size: 17px; margin: 6px 0 10px; }
+.sres { display: flex; flex-direction: column; gap: 8px; }
+.sr {
+  text-align: left; border: 1px solid var(--rule); background: var(--sheet); border-radius: 12px; padding: 12px 14px; cursor: pointer;
+  font-family: var(--serif); font-size: 19px; line-height: 1.75;
+}
+.sr b { display: block; font-family: var(--sans); font-size: 15px; color: var(--accent); margin-bottom: 2px; }
+.sr mark { background: var(--hl-y); color: inherit; border-radius: 3px; padding: 0 1px; }
+.smore { margin-top: 12px; width: 100%; min-height: 52px; border-radius: 12px; border: 1px solid var(--rule); background: var(--sheet); font-size: 17px; cursor: pointer; }
+.v.flash { background: var(--accent-soft); border-radius: 4px; transition: background 1.2s; }
+@media (max-width: 480px) {
+  .hide-sm { display: none !important; }
+  .grid { grid-template-columns: repeat(3, 1fr); }
+  .grid.ch { grid-template-columns: repeat(5, 1fr); }
+  :root { --fs: 22px; }
+  .tool { font-size: 12px; }
+}
+/* iPad held sideways: use the whole width instead of a narrow column */
+@media (orientation: landscape) and (min-width: 900px) {
+  .bar-in, .tray-in { max-width: 72rem; }
+}
+#back.icon { padding: 0 14px; font-size: 16px; }
+.jump { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; color: var(--ink-soft); font-size: 15px; }
+@media (prefers-reduced-motion: no-preference) { .text { animation: fade .25s ease-out; } @keyframes fade { from { opacity: .4 } to { opacity: 1 } } }
+.lock { position: fixed; inset: 0; z-index: 100; background: var(--paper); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.lock[hidden] { display: none; }
+.lock-in { width: 100%; max-width: 22rem; text-align: center; font-family: var(--sans); }
+.lock-mark { width: 88px; height: 88px; margin: 0 auto 14px; border-radius: 20px; background: #8a2d3b; color: #faf4e8; font-family: var(--serif); font-weight: 600; font-size: 30px; line-height: 1.15; display: flex; align-items: center; justify-content: center; writing-mode: vertical-rl; letter-spacing: 2px; }
+.lock h1 { font-size: 24px; margin: 0 0 8px; color: var(--ink); }
+.lock p { font-size: 18px; line-height: 1.6; color: var(--ink-soft); margin: 0 0 18px; }
+.lock input { width: 100%; box-sizing: border-box; font-size: 22px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); margin-bottom: 12px; }
+.lock button { width: 100%; font-size: 20px; padding: 14px; border-radius: 12px; border: 0; background: var(--accent); color: #fff; font-weight: 700; cursor: pointer; }
+.lock .lock-msg { margin: 14px 0 0; font-size: 17px; min-height: 1.6em; }
+.lock .lock-msg.bad { color: #c0392b; }
+.bk { margin: 28px 0 0; padding: 16px 18px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; }
+.bk h3 { margin: 0 0 6px; font-size: 18px; }
+.bk p { margin: 0 0 12px; font-size: 16px; line-height: 1.6; color: var(--ink-soft); }
+.bk-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.bk-row button { min-height: 48px; padding: 0 18px; font-size: 17px; border-radius: 12px; border: 1px solid var(--rule); background: var(--chip); color: var(--ink); cursor: pointer; }
+.bk .bk-msg { margin: 10px 0 0; color: var(--read); }
+</style>
+
+
+</head>
+<body>
+
+<div class="lock" id="lock" hidden>
+  <form class="lock-in" id="lockForm" autocomplete="off">
+    <div class="lock-mark">聖經</div>
+    <h1>국한문 개역개정 성경</h1>
+    <p>비밀번호를 넣어 주세요.<br>이 기기에서는 처음 한 번만 넣으면 돼요.</p>
+    <input id="lockPw" type="password" inputmode="text" autocomplete="current-password" aria-label="비밀번호">
+    <button type="submit">열기</button>
+    <p class="lock-msg" id="lockMsg"></p>
+  </form>
+</div>
+<header class="bar">
+  <div class="bar-in">
+    <button class="where" id="where" aria-label="장 고르기">창세기 1장 <small class="dn">▾ 장 이동</small></button>
+    <button class="icon" id="prev" aria-label="이전 장">‹</button>
+    <button class="icon" id="next" aria-label="다음 장">›</button>
+    <div class="fontrow">
+      <button class="icon" id="fminus" aria-label="글자 작게">가−</button>
+      <button class="icon" id="fplus" aria-label="글자 크게">가+</button>
+      <button class="icon" id="night" aria-label="밤 모드 켜기">☾</button>
+      <button class="icon hide-sm" id="findTop" aria-label="찾기">찾기</button>
+      <button class="icon hide-sm" id="planTop" aria-label="읽기표 열기">읽기표</button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <article class="page">
+    <div class="col">
+    <h1 class="chap-title" id="title">창세기 1장</h1>
+    <p class="chap-sub" id="sub">구약 · 국한문 개역개정</p>
+    <div class="inkwarn" id="inkwarn" hidden>
+      <span id="inkwarnText"></span>
+      <button id="inkwarnBtn" hidden>그 크기로 보기</button>
+    </div>
+    </div>
+    <div class="inkwrap" id="inkwrap">
+      <div class="text" id="text"><p class="status">본문을 불러오는 중입니다…</p></div>
+      <canvas class="ink" id="ink"></canvas>
+    </div>
+    <div class="col">
+    <div class="notes" id="notes" hidden></div>
+    <div class="readrow">
+      <button class="readbtn" id="readBtn" aria-pressed="false">이 장 읽음 표시</button>
+      <button class="planlink" id="planBtn">읽기표 보기</button>
+    </div>
+    <nav class="pager">
+      <button id="prev2">‹ 이전 장</button>
+      <button id="next2">다음 장 ›</button>
+    </nav>
+    </div>
+  </article>
+</main>
+
+<div class="tray" id="tray">
+  <div class="tray-in">
+    <div class="tools" role="toolbar" aria-label="필기 도구">
+      <button class="tool" id="t-read" aria-pressed="true"><b>☝</b>읽기</button>
+      <button class="tool" id="t-pen" aria-pressed="false"><b>✎</b>펜</button>
+      <button class="tool" id="t-hl" aria-pressed="false"><b>▬</b>형광펜</button>
+      <button class="tool" id="t-ul" aria-pressed="false"><b>U̲</b>밑줄</button>
+      <button class="tool" id="t-erase" aria-pressed="false"><b>⌫</b>지우개</button>
+      <button class="tool" id="t-undo" disabled><b>↶</b>되돌리기</button>
+    </div>
+    <div class="subrow" id="subrow">
+      <span class="hint" id="hint">손가락으로 넘기며 읽어요. 아래 도구를 고르면 표시할 수 있어요.</span>
+      <span class="save" id="save"></span>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="sheet-in">
+    <div class="sheet-head">
+      <button class="icon" id="back" aria-label="책 목록으로" hidden>‹ 다른 책</button>
+      <h2 id="sheetTitle">책 고르기</h2>
+      <button class="icon" id="findPick" aria-label="찾기">찾기</button>
+      <button class="icon" id="planPick" aria-label="읽기표 열기">읽기표</button>
+      <button class="icon" id="close" aria-label="닫기">✕</button>
+    </div>
+    <div class="tabs" id="tabs" role="tablist">
+      <button class="tab" role="tab" id="tabOT" aria-selected="true">구약 39권</button>
+      <button class="tab" role="tab" id="tabNT" aria-selected="false">신약 27권</button>
+    </div>
+    <div class="grid" id="grid"></div>
+  </div>
+</div>
+
+<div class="sheet" id="find" hidden role="dialog" aria-modal="true" aria-labelledby="findTitle">
+  <div class="sheet-in">
+    <div class="sheet-head">
+      <h2 id="findTitle">찾기</h2>
+      <button class="icon" id="findClose" aria-label="닫기">✕</button>
+    </div>
+    <form class="fsearch" id="findForm" autocomplete="off">
+      <input id="findQ" type="search" enterkeyhint="search" placeholder="예: 은혜, 恩惠, 요3:16" aria-label="찾을 말이나 구절">
+      <button type="submit">찾기</button>
+    </form>
+    <p class="shelp" id="findHelp"><b>낱말</b>을 넣으면 성경 전체에서 그 말이 나오는 절을 모두 찾아요. 한글로 넣어도 한자 낱말을 찾아요(은혜 → 恩惠).<br><b>구절</b>을 넣으면 바로 그 절로 가요. 예: 요3:16, 사6:8, 시23, 요한복음 3장 16절</p>
+    <div class="tabs" id="findTabs" hidden>
+      <button class="tab" data-s="all" aria-selected="true">전체</button>
+      <button class="tab" data-s="ot" aria-selected="false">구약</button>
+      <button class="tab" data-s="nt" aria-selected="false">신약</button>
+    </div>
+    <div class="sstat" id="findStat"></div>
+    <div class="sres" id="findRes"></div>
+    <button class="smore" id="findMore" hidden>더 보기</button>
+  </div>
+</div>
+
+<div class="sheet" id="plan" hidden role="dialog" aria-modal="true" aria-labelledby="planTitle">
+  <div class="sheet-in">
+    <div class="sheet-head">
+      <h2 id="planTitle">성경 읽기표</h2>
+      <button class="icon" id="planClose" aria-label="닫기">✕</button>
+    </div>
+    <div class="sum" id="planSum"></div>
+    <div class="plan-tools">
+      <label class="tog"><input type="checkbox" id="checkTog"> 표에서 바로 체크하기</label>
+      <span class="plan-tip" id="planTip">장 번호를 누르면 그 장으로 가요.</span>
+    </div>
+    <div id="planBody"></div>
+    <div class="bk">
+      <h3>필기 백업</h3>
+      <p>필기와 읽기표는 이 기기 안에만 저장돼요. 가끔 백업 파일을 만들어 두면 기기를 바꿔도 옮길 수 있어요.</p>
+      <div class="bk-row">
+        <button id="bkSave">백업 파일 만들기</button>
+        <button id="bkLoad">백업 불러오기</button>
+        <input type="file" id="bkFile" accept=".json,application/json" hidden>
+      </div>
+      <p class="bk-msg" id="bkMsg" aria-live="polite"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+const BOOKS = [["창세기",50],["출애굽기",40],["레위기",27],["민수기",36],["신명기",34],["여호수아",24],["사사기",21],["룻기",4],["사무엘상",31],["사무엘하",24],["열왕기상",22],["열왕기하",25],["역대상",29],["역대하",36],["에스라",10],["느헤미야",13],["에스더",10],["욥기",42],["시편",150],["잠언",31],["전도서",12],["아가",8],["이사야",66],["예레미야",52],["예레미야애가",5],["에스겔",48],["다니엘",12],["호세아",14],["요엘",3],["아모스",9],["오바댜",1],["요나",4],["미가",7],["나훔",3],["하박국",3],["스바냐",3],["학개",2],["스가랴",14],["말라기",4],["마태복음",28],["마가복음",16],["누가복음",24],["요한복음",21],["사도행전",28],["로마서",16],["고린도전서",16],["고린도후서",13],["갈라디아서",6],["에베소서",6],["빌립보서",4],["골로새서",4],["데살로니가전서",5],["데살로니가후서",3],["디모데전서",6],["디모데후서",4],["디도서",3],["빌레몬서",1],["히브리서",13],["야고보서",5],["베드로전서",5],["베드로후서",3],["요한일서",5],["요한이서",1],["요한삼서",1],["유다서",1],["요한계시록",22]];
+const $ = id => document.getElementById(id);
+const cache = {};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+let pos = store.get("pos", { b: 0, c: 1 });
+let fs = store.get("fs2", null);
+const hm = /^#b(\d+)c(\d+)$/.exec(location.hash);
+if (hm && BOOKS[+hm[1]] && +hm[2] >= 1 && +hm[2] <= BOOKS[+hm[1]][1]) pos = { b: +hm[1], c: +hm[2] };
+if (!BOOKS[pos.b] || pos.c < 1 || pos.c > BOOKS[pos.b][1]) pos = { b: 0, c: 1 };
+
+function curFs() { return fs || parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--fs")) || 25; }
+function applyFont() { if (fs) document.documentElement.style.setProperty("--fs", fs + "px"); }
+applyFont();
+function applyNight(on) {
+  document.documentElement.classList.toggle("night", on);
+  const b = document.getElementById("night");
+  if (b) { b.textContent = on ? "☀" : "☾"; b.setAttribute("aria-label", on ? "밝은 화면으로" : "밤 모드 켜기"); }
+}
+let night = store.get("night", false);
+applyNight(night);
+function setFs(v) { fs = Math.max(16, Math.min(42, v)); applyFont(); store.set("fs2", fs); afterLayout(); }
+function bump(d) { setFs(curFs() + 2 * d); }
+
+// A weak connection on the iPad can drop one request, so each book is tried up to four times
+// with a growing pause before the page gives up and shows a retry button.
+async function fetchBook(b) {
+  const url = "data/b" + String(b).padStart(2, "0") + ".bin";
+  let err;
+  for (let i = 0; i < 4; i++) {
+    try { const r = await fetch(url, { cache: i ? "reload" : "default" }); if (!r.ok) throw new Error(r.status); return JSON.parse(await decryptBuf(await r.arrayBuffer())); }
+    catch (e) { err = e; await new Promise(res => setTimeout(res, 700 * (i + 1))); }
+  }
+  throw err;
+}
+function loadBook(b) {
+  if (!cache[b]) cache[b] = fetchBook(b).catch(e => { delete cache[b]; throw e; });
+  return cache[b];
+}
+const esc = s => s.replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+// Words that contain hanja are kept as one box, so justified lines widen the spaces
+// between words instead of pulling the characters of a hanja word apart.
+// The verse number rides in the same box as the first word so it never sits alone at a line end.
+function verseHTML(t, label) {
+  const fn = h => h.replace(/(\d{1,2}|[\u1100-\u1112])\)/g, '<sup class="fn">$1)</sup>');
+  let first = true;
+  return t.split(/(\s+)/).map(w => {
+    if (!w) return "";
+    if (/^\s+$/.test(w)) return w;
+    const vn = first ? '<sup class="vn">' + label + "</sup>" : "";
+    const box = first || /[\u3400-\u9fff\uf900-\ufaff]/.test(w);
+    first = false;
+    return box ? '<span class="hw">' + vn + fn(esc(w)) + "</span>" : fn(esc(w));
+  }).join("") || '<sup class="vn">' + label + "</sup>";
+}
+const textFilter = { acceptNode: n => n.parentElement && n.parentElement.closest(".vn") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT };
+function step(d) {
+  let { b, c } = pos;
+  c += d;
+  if (c < 1) { b--; if (b < 0) return null; c = BOOKS[b][1]; }
+  else if (c > BOOKS[b][1]) { b++; if (b >= BOOKS.length) return null; c = 1; }
+  return { b, c };
+}
+const keyOf = p => "b" + p.b + "c" + p.c;
+
+/* ---------- annotations: state per chapter ---------- */
+// marks: [{id,t:'h'|'u',c,a:[v,o],z:[v,o]}]  ink: [{c,w,p:[x,y,pr,...]}]  fs/w: layout the ink was written at
+let note = { marks: [], ink: [], fs: null, w: null };
+let undoStack = [];
+let db = null, dbState = "wait"; // wait | on | off
+const known = store.get("knownKeys", {}); // which chapters have notes (for picker ✎)
+
+function encInk(ink) {
+  return ink.map(s => {
+    let out = [], px = 0, py = 0, pp = 0;
+    for (let i = 0; i < s.p.length; i += 3) {
+      const x = Math.round(s.p[i] * 10), y = Math.round(s.p[i + 1] * 10), p = Math.round(s.p[i + 2] * 100);
+      out.push((x - px).toString(36), (y - py).toString(36), (p - pp).toString(36));
+      px = x; py = y; pp = p;
+    }
+    return s.c + ";" + Math.round(s.w * 10) + ";" + out.join(",");
+  }).join("|");
+}
+function decInk(str) {
+  if (!str) return [];
+  return str.split("|").map(part => {
+    const [c, w, pts] = part.split(";");
+    const p = []; let x = 0, y = 0, pr = 0;
+    const a = pts ? pts.split(",") : [];
+    for (let i = 0; i + 2 < a.length; i += 3) {
+      x += parseInt(a[i], 36); y += parseInt(a[i + 1], 36); pr += parseInt(a[i + 2], 36);
+      p.push(x / 10, y / 10, pr / 100);
+    }
+    return { c, w: +w / 10, p };
+  });
+}
+function serial() { return { v: 1, fs: note.fs, w: note.w, ink: encInk(note.ink), marks: note.marks, t: Date.now() }; }
+function parse(d) {
+  if (!d) return { marks: [], ink: [], fs: null, w: null };
+  return { marks: Array.isArray(d.marks) ? d.marks : [], ink: decInk(d.ink || ""), fs: d.fs || null, w: d.w || null };
+}
+
+let saveTimer = null, saving = Promise.resolve(), dirtyKey = null;
+function setSave(txt, bad) { $("save").textContent = txt; $("save").classList.toggle("bad", !!bad); }
+function changed() {
+  const k = keyOf(pos); dirtyKey = k;
+  const empty = !note.marks.length && !note.ink.length;
+  const body = serial();
+  const had = !!known[k];
+  if (empty) { store.del("n:" + k); delete known[k]; } else { store.set("n:" + k, body); known[k] = 1; }
+  store.set("knownKeys", known);
+  const indexChanged = had !== !!known[k];
+  $("t-undo").disabled = !undoStack.length;
+  if (dbState !== "on") { setSave(dbState === "off" ? "저장됨" : ""); return; }
+  setSave("저장 중…");
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => flush(k, empty ? null : body), 700);
+  if (indexChanged) saveIndex();
+}
+function flush(k, body) {
+  saving = saving.then(async () => {
+    try {
+      const ref = db.doc("marks/" + k);
+      if (body) await ref.set(body); else await ref.delete();
+      if (dirtyKey === k) setSave("저장됨");
+    } catch (e) {
+      if (e && e.code === "unavailable") {
+        try { await new Promise(r => setTimeout(r, 800 + Math.random() * 800)); const ref = db.doc("marks/" + k); if (body) await ref.set(body); else await ref.delete(); setSave("저장됨"); return; } catch (e2) {}
+      }
+      setSave(e && e.code === "quota_exceeded" ? "저장 공간이 가득 찼어요" : "저장하지 못했어요. 이 기기에는 남아 있어요", true);
+    }
+  });
+}
+function saveIndex() {
+  saving = saving.then(async () => { try { await db.doc("meta/index").set({ keys: Object.assign({}, known) }); } catch (e) {} });
+}
+async function loadNote(p) {
+  const k = keyOf(p);
+  const local = store.get("n:" + k, null);
+  if (dbState === "on") {
+    try {
+      const snap = await db.doc("marks/" + k).get();
+      if (snap.exists) { const d = snap.data(); store.set("n:" + k, d); known[k] = 1; store.set("knownKeys", known); return parse(d); }
+      if (local) { // written while offline; push it up
+        setTimeout(() => flush(k, local), 0);
+      }
+      return parse(local);
+    } catch (e) { return parse(local); }
+  }
+  return parse(local);
+}
+
+/* ---------- render ---------- */
+let verseEls = []; // [{v, el, base}]
+let renderSeq = 0;
+async function render() {
+  const { b, c } = pos;
+  const seq = ++renderSeq;
+  const name = BOOKS[b][0], unit = b === 18 ? "편" : "장";
+  $("where").innerHTML = esc(name) + " " + c + unit + ' <small class="dn">▾ ' + unit + " 이동</small>";
+  $("title").textContent = name + " " + c + unit;
+  $("sub").textContent = (b < 39 ? "구약" : "신약") + " · 국한문 개역개정";
+  drawReadBtn();
+  document.title = name + " " + c + " · 국한문 개역개정 성경";
+  const p = step(-1), n = step(1);
+  $("prev").disabled = $("prev2").disabled = !p;
+  $("next").disabled = $("next2").disabled = !n;
+  if (p) $("prev2").textContent = "‹ " + BOOKS[p.b][0] + " " + p.c;
+  if (n) $("next2").textContent = BOOKS[n.b][0] + " " + n.c + " ›";
+  store.set("pos", pos);
+  try { history.replaceState(null, "", "#" + keyOf(pos)); } catch (e) {}
+  undoStack = []; $("t-undo").disabled = true;
+  note = { marks: [], ink: [], fs: null, w: null };
+  let data;
+  try { data = await loadBook(b); }
+  catch (e) {
+    if (seq !== renderSeq) return;
+    $("text").innerHTML = '<p class="status">본문을 불러오지 못했습니다.<br>인터넷 연결을 확인한 뒤 아래 단추를 눌러 주세요.<br><button class="retry" id="retry">다시 불러오기</button></p>';
+    $("retry").onclick = () => render();
+    return;
+  }
+  if (seq !== renderSeq) return;
+  const verses = data.c[c - 1] || [];
+  let html = "", open = false;
+  for (const v of verses) {
+    const [num, text, range, head] = v;
+    let t = text;
+    const para = t.startsWith("○");
+    if (para) t = t.slice(1);
+    if (head) { if (open) html += "</p>"; html += "<h3>" + esc(head) + "</h3>"; open = false; }
+    if (para && open) { html += "</p>"; open = false; }
+    if (!open) { html += "<p>"; open = true; }
+    const label = range ? range + "-" + num : num;
+    html += '<span class="v" data-v="' + num + '"><span class="vt">' + verseHTML(t, label) + "</span></span> ";
+  }
+  if (open) html += "</p>";
+  $("text").innerHTML = html;
+  verseEls = [...$("text").querySelectorAll(".v")].map(el => { const vt = el.querySelector(".vt"); return { v: +el.dataset.v, el: vt, base: vt.innerHTML }; });
+  const notes = data.f[c - 1] || [];
+  $("notes").hidden = !notes.length;
+  $("notes").innerHTML = notes.map(x => "<div>" + esc(x) + "</div>").join("");
+  const loaded = await loadNote(pos);
+  if (seq !== renderSeq) return;
+  note = loaded;
+  setSave("");
+  paintMarks();
+  afterLayout();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (seq === renderSeq) afterLayout(); });
+  if (pendingV) { const v = pendingV; pendingV = 0; setTimeout(() => { if (seq === renderSeq) flashVerse(v); }, 120); }
+}
+
+function go(np) {
+  if (!np) return;
+  pos = np; render(); window.scrollTo(0, 0);
+  const nn = step(1); if (nn && nn.b !== pos.b) loadBook(nn.b).catch(() => {});
+}
+
+/* ---------- highlight & underline ---------- */
+function textLen(el) { const v = el.querySelector(".vn"); return el.textContent.length - (v ? v.textContent.length : 0); }
+function wrapRange(el, s, e, cls, id) {
+  if (e <= s) return;
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, textFilter);
+  const nodes = []; let n; while ((n = walker.nextNode())) nodes.push(n);
+  let off = 0;
+  for (const node of nodes) {
+    const len = node.nodeValue.length, ns = off, ne = off + len; off = ne;
+    const a = Math.max(s, ns), z = Math.min(e, ne);
+    if (z <= a) continue;
+    let target = node;
+    if (z - ns < len) target.splitText(z - ns);
+    if (a - ns > 0) target = target.splitText(a - ns);
+    const span = document.createElement("span");
+    span.className = cls; if (id) span.dataset.mid = id;
+    target.parentNode.insertBefore(span, target); span.appendChild(target);
+  }
+}
+function spans(m) {
+  // per verse [el, start, end] for a mark from a:[v,o] to z:[v,o]
+  const out = [];
+  for (const ve of verseEls) {
+    if (ve.v < m.a[0] || ve.v > m.z[0]) continue;
+    const L = textLen(ve.el);
+    const s = ve.v === m.a[0] ? Math.min(m.a[1], L) : 0;
+    const e = ve.v === m.z[0] ? Math.min(m.z[1], L) : L;
+    out.push([ve, s, e]);
+  }
+  return out;
+}
+function paintMarks(preview) {
+  for (const ve of verseEls) ve.el.innerHTML = ve.base;
+  const all = preview ? note.marks.concat([preview]) : note.marks;
+  // underlines inside highlights so both show
+  const ordered = all.filter(m => m.t === "h").concat(all.filter(m => m.t === "u"));
+  for (const m of ordered) {
+    for (const [ve, s, e] of spans(m)) wrapRange(ve.el, s, e, "mk " + m.t + " " + m.c + (m === preview ? " preview" : ""), m === preview ? "" : m.id);
+  }
+}
+function hitChar(x, y) {
+  // returns {v, o} for the character boundary nearest the point, or null
+  let el = document.elementFromPoint(x, y);
+  let ve = null;
+  if (el) { const v = el.closest && el.closest(".v"); if (v) ve = verseEls.find(q => q.el.parentNode === v); }
+  const cand = ve ? [ve] : verseEls.filter(q => { for (const r of q.el.getClientRects()) if (y >= r.top - 4 && y <= r.bottom + 4) return true; return false; });
+  let best = null, bestD = Infinity;
+  const range = document.createRange();
+  for (const q of cand) {
+    const walker = document.createTreeWalker(q.el, NodeFilter.SHOW_TEXT, textFilter);
+    let node, off = 0;
+    while ((node = walker.nextNode())) {
+      const len = node.nodeValue.length;
+      for (let i = 0; i < len; i++) {
+        range.setStart(node, i); range.setEnd(node, i + 1);
+        const r = range.getBoundingClientRect();
+        if (!r.width && !r.height) continue;
+        const dy = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
+        const dx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+        const d = dy * 4 + dx;
+        if (d < bestD) { bestD = d; best = { v: q.v, o: off + i + (x > (r.left + r.right) / 2 ? 1 : 0) }; }
+      }
+      off += len;
+    }
+  }
+  return bestD < 80 ? best : null;
+}
+const cmpPos = (p, q) => p.v - q.v || p.o - q.o;
+function makeMark(a, z, whole) {
+  let A = a, Z = z;
+  if (cmpPos(A, Z) > 0) [A, Z] = [Z, A];
+  if (whole) {
+    const ve = verseEls.find(q => q.v === A.v);
+    A = { v: A.v, o: 0 }; Z = { v: Z.v, o: ve ? textLen(ve.el) : 9999 };
+  }
+  if (A.v === Z.v && A.o === Z.o) return null;
+  return { id: Math.random().toString(36).slice(2, 9), t: mode === "hl" ? "h" : "u", c: color[mode], a: [A.v, A.o], z: [Z.v, Z.o] };
+}
+
+/* ---------- ink ---------- */
+const canvas = $("ink"), ctx = canvas.getContext("2d");
+let dpr = 1, inkVisible = true;
+// sheet geometry: text column width (cw), side margin (M) and screen-fit scale (S).
+// Ink is stored with x measured from the left edge of the text column, so it does not depend on the screen.
+let CW = 640, M = 16, S = 1, sheetW = 0, sheetH = 0;
+const DEFAULT_CW = 640, GUT = 16;
+function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function locked() { return !!(note.ink.length && note.w && note.fs); }
+function effFs() { return locked() ? note.fs : curFs(); }
+function defaultCw() { return Math.round(Math.min(DEFAULT_CW, document.documentElement.clientWidth - 2 * GUT)); }
+function layoutSheet() {
+  const wrap = $("inkwrap"), page = document.querySelector(".page");
+  const avail = document.documentElement.clientWidth;
+  CW = locked() ? note.w : defaultCw();
+  page.style.setProperty("--fs", effFs() + "px");
+  let minX = 0, maxX = CW;
+  for (const st of note.ink) for (let i = 0; i < st.p.length; i += 3) { if (st.p[i] < minX) minX = st.p[i]; if (st.p[i] > maxX) maxX = st.p[i]; }
+  const need = Math.max(GUT, -minX, maxX - CW);
+  M = Math.max((avail - CW) / 2, need);
+  sheetW = CW + 2 * M;
+  S = sheetW > avail + 0.5 ? avail / sheetW : 1;
+  wrap.style.width = sheetW + "px";
+  wrap.style.paddingLeft = wrap.style.paddingRight = M + "px";
+  wrap.style.marginLeft = ((avail - sheetW * S) / 2) + "px";
+  wrap.style.transform = S < 1 ? "scale(" + S + ")" : "";
+  page.style.setProperty("--colw", Math.round(CW * S) + "px");
+  sheetH = wrap.offsetHeight;
+  wrap.style.marginBottom = S < 1 ? (-sheetH * (1 - S)) + "px" : "";
+}
+function sizeCanvas() {
+  const w = sheetW, h = sheetH;
+  // iPad Safari refuses canvases over ~16.7 million pixels (the ink would silently vanish), so cap the sharpness.
+  dpr = Math.min(window.devicePixelRatio || 1, Math.sqrt(16e6 / Math.max(1, w * h)));
+  canvas.style.width = w + "px"; canvas.style.height = h + "px";
+  canvas.width = Math.max(1, Math.floor(w * dpr)); canvas.height = Math.max(1, Math.floor(h * dpr));
+}
+function drawStroke(s, ctxx) {
+  const c = ctxx || ctx;
+  c.strokeStyle = cssVar("--pen-" + s.c) || "#000";
+  c.lineCap = "round"; c.lineJoin = "round";
+  const p = s.p;
+  if (p.length < 6) {
+    c.fillStyle = c.strokeStyle; c.beginPath(); c.arc(p[0], p[1], s.w * (0.5 + p[2]) / 2, 0, 7); c.fill(); return;
+  }
+  for (let i = 3; i < p.length; i += 3) {
+    c.lineWidth = s.w * (0.5 + (p[i - 1] + p[i + 2]) / 2);
+    c.beginPath();
+    const x0 = i >= 6 ? (p[i - 6] + p[i - 3]) / 2 : p[i - 3], y0 = i >= 6 ? (p[i - 5] + p[i - 2]) / 2 : p[i - 2];
+    const x1 = (p[i - 3] + p[i]) / 2, y1 = (p[i - 2] + p[i + 1]) / 2;
+    c.moveTo(x0, y0); c.quadraticCurveTo(p[i - 3], p[i - 2], i + 3 >= p.length ? p[i] : x1, i + 3 >= p.length ? p[i + 1] : y1);
+    c.stroke();
+  }
+}
+function redraw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(dpr, 0, 0, dpr, M * dpr, 0);
+  for (const s of note.ink) drawStroke(s);
+  if (live) drawStroke(live);
+}
+function afterLayout() {
+  if (live) return; // never move the page under the pencil mid-stroke
+  layoutSheet();
+  sizeCanvas();
+  const msg = [];
+  if (locked() && Math.abs(note.fs - curFs()) > 0.5) msg.push("이 장은 펜 필기가 있어서, 필기할 때의 글자 크기(" + note.fs + ")로 보여 드려요.");
+  if (S < 0.98) msg.push("필기가 화면보다 넓어서 이 장은 조금 작게 보여요. 화면을 가로로 돌리면 크게 보여요.");
+  $("inkwarn").hidden = !msg.length;
+  $("inkwarnText").textContent = msg.join(" ");
+  redraw();
+}
+let layoutRaf = 0;
+function queueLayout() { if (layoutRaf) return; layoutRaf = requestAnimationFrame(() => { layoutRaf = 0; afterLayout(); }); }
+if (window.ResizeObserver) new ResizeObserver(queueLayout).observe($("text"));
+window.addEventListener("resize", queueLayout);
+window.addEventListener("orientationchange", () => setTimeout(afterLayout, 300));
+
+let live = null;
+function localPt(e) { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / S - M, (e.clientY - r.top) / S]; }
+function penAllowed(e) { return e.pointerType !== "touch" || fingerDraw; }
+function distSeg(px, py, x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0, l = dx * dx + dy * dy;
+  let t = l ? ((px - x0) * dx + (py - y0) * dy) / l : 0; t = Math.max(0, Math.min(1, t));
+  const ex = x0 + t * dx - px, ey = y0 + t * dy - py; return Math.sqrt(ex * ex + ey * ey);
+}
+let erased = null;
+function eraseAt(clientX, clientY) {
+  const [x, y] = localPt({ clientX, clientY });
+  const R = 12;
+  if (inkVisible) {
+    for (let i = note.ink.length - 1; i >= 0; i--) {
+      const p = note.ink[i].p;
+      let hit = false;
+      for (let j = 0; j < p.length && !hit; j += 3) {
+        if (j + 3 < p.length) hit = distSeg(x, y, p[j], p[j + 1], p[j + 3], p[j + 4]) < R + note.ink[i].w;
+        else hit = Math.hypot(p[j] - x, p[j + 1] - y) < R + note.ink[i].w;
+      }
+      if (hit) { erased.ink.push([i, note.ink[i]]); note.ink.splice(i, 1); redraw(); }
+    }
+  }
+  canvas.style.pointerEvents = "none";
+  const el = document.elementFromPoint(clientX, clientY);
+  canvas.style.pointerEvents = "";
+  const mk = el && el.closest && el.closest("[data-mid]");
+  if (mk) {
+    const i = note.marks.findIndex(m => m.id === mk.dataset.mid);
+    if (i >= 0) { erased.marks.push([i, note.marks[i]]); note.marks.splice(i, 1); paintMarks(); }
+  }
+}
+let downInfo = null;
+canvas.addEventListener("pointerdown", e => {
+  if (mode !== "pen" && mode !== "erase") return;
+  if (mode === "erase") {
+    erased = { ink: [], marks: [] };
+    downInfo = { x: e.clientX, y: e.clientY, t: Date.now(), type: e.pointerType };
+    if (penAllowed(e)) { canvas.setPointerCapture(e.pointerId); eraseAt(e.clientX, e.clientY); }
+    return;
+  }
+  if (!penAllowed(e)) return;
+  canvas.setPointerCapture(e.pointerId);
+  const [x, y] = localPt(e);
+  live = { c: color.pen, w: e.pointerType === "pen" ? 2.4 : 2.8, p: [x, y, e.pressure || 0.5] };
+  redraw();
+});
+canvas.addEventListener("pointermove", e => {
+  if (mode === "erase" && erased && penAllowed(e) && e.buttons) { eraseAt(e.clientX, e.clientY); return; }
+  if (!live) return;
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for (const ev of evs.length ? evs : [e]) {
+    const [x, y] = localPt(ev);
+    const p = live.p, lx = p[p.length - 3], ly = p[p.length - 2];
+    if (Math.hypot(x - lx, y - ly) < 1.2) continue;
+    p.push(x, y, ev.pressure || 0.5);
+  }
+  redraw();
+});
+function endPointer(e, cancelled) {
+  if (mode === "erase" && erased) {
+    if (!cancelled && downInfo && downInfo.type === "touch" && !fingerDraw &&
+        Math.hypot(e.clientX - downInfo.x, e.clientY - downInfo.y) < 10 && Date.now() - downInfo.t < 500) eraseAt(e.clientX, e.clientY);
+    if (erased.ink.length || erased.marks.length) { undoStack.push({ k: "erase", ...erased }); changed(); afterLayout(); }
+    erased = null; downInfo = null; return;
+  }
+  if (!live) return;
+  if (!cancelled) {
+    if (!note.ink.length) { note.fs = effFs(); note.w = CW; }
+    note.ink.push(live); undoStack.push({ k: "ink", s: live }); changed();
+  }
+  live = null; afterLayout();
+}
+canvas.addEventListener("pointerup", e => endPointer(e, false));
+canvas.addEventListener("pointercancel", e => endPointer(e, !(live && live.p.length > 6)));
+// Apple Pencil: stop Safari from scrolling or selecting while the pencil is down
+function stylusGuard(e) {
+  if (mode === "read") return;
+  for (const t of e.changedTouches) if (t.touchType === "stylus" || fingerDraw) { e.preventDefault(); return; }
+}
+for (const el of [canvas, $("text")]) {
+  el.addEventListener("touchstart", stylusGuard, { passive: false });
+  el.addEventListener("touchmove", stylusGuard, { passive: false });
+}
+
+/* marking gestures on the text */
+let markDrag = null;
+$("text").addEventListener("pointerdown", e => {
+  if (mode !== "hl" && mode !== "ul") return;
+  const a = hitChar(e.clientX, e.clientY);
+  if (!a) return;
+  markDrag = { a, z: a, type: e.pointerType, x: e.clientX, y: e.clientY, raf: 0 };
+  if (penAllowed(e)) $("text").setPointerCapture(e.pointerId);
+});
+$("text").addEventListener("pointermove", e => {
+  if (!markDrag || !penAllowed(e)) return;
+  if (markDrag.raf) return;
+  const cx = e.clientX, cy = e.clientY;
+  markDrag.raf = requestAnimationFrame(() => {
+    if (!markDrag) return;
+    markDrag.raf = 0;
+    const z = hitChar(cx, cy);
+    if (z) { markDrag.z = z; const m = makeMark(markDrag.a, z, false); paintMarks(m); }
+  });
+});
+function endMark(e, cancelled) {
+  if (!markDrag) return;
+  const d = markDrag; markDrag = null;
+  if (d.raf) cancelAnimationFrame(d.raf);
+  if (cancelled) { paintMarks(); return; }
+  const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8;
+  let m;
+  if (!moved) m = makeMark(d.a, d.a, true);              // a tap marks the whole verse
+  else if (penAllowed(e)) { const z = hitChar(e.clientX, e.clientY) || d.z; m = makeMark(d.a, z, false); }
+  if (m) { note.marks.push(m); undoStack.push({ k: "mark", m }); changed(); }
+  paintMarks();
+}
+$("text").addEventListener("pointerup", e => endMark(e, false));
+$("text").addEventListener("pointercancel", e => endMark(e, true));
+
+function undo() {
+  const u = undoStack.pop(); if (!u) return;
+  if (u.k === "ink") { const i = note.ink.lastIndexOf(u.s); if (i >= 0) note.ink.splice(i, 1); }
+  if (u.k === "mark") { const i = note.marks.indexOf(u.m); if (i >= 0) note.marks.splice(i, 1); }
+  if (u.k === "erase") {
+    for (const [i, s] of u.ink.slice().reverse()) note.ink.splice(Math.min(i, note.ink.length), 0, s);
+    for (const [i, m] of u.marks.slice().reverse()) note.marks.splice(Math.min(i, note.marks.length), 0, m);
+  }
+  if (!note.ink.length) { note.fs = null; note.w = null; }
+  paintMarks(); afterLayout(); changed();
+}
+
+/* ---------- tools ---------- */
+let mode = "read", fingerDraw = store.get("finger", false);
+const color = Object.assign({ pen: "k", hl: "y", ul: "r" }, store.get("colors", {}));
+const SW = {
+  pen: [["k", "--pen-k", "검정"], ["r", "--pen-r", "빨강"], ["b", "--pen-b", "파랑"]],
+  hl: [["y", "--hl-y", "노랑"], ["g", "--hl-g", "초록"], ["p", "--hl-p", "분홍"], ["b", "--hl-b", "하늘"]],
+  ul: [["r", "--ul-r", "빨강"], ["b", "--ul-b", "파랑"], ["k", "--ul-k", "검정"]]
+};
+const HINT = {
+  read: "손가락으로 넘기며 읽어요. 아래 도구를 고르면 표시할 수 있어요.",
+  erase: "지우고 싶은 필기나 표시를 펜으로 문지르거나 손가락으로 누르세요.",
+  hl: "펜으로 글자 위를 그으면 그만큼, 손가락으로 절을 누르면 그 절 전체가 칠해져요.",
+  ul: "펜으로 글자 위를 그으면 그만큼, 손가락으로 절을 누르면 그 절 전체에 밑줄이 그어져요."
+};
+function drawSubrow() {
+  const row = $("subrow");
+  const save = $("save");
+  row.innerHTML = "";
+  if (SW[mode]) {
+    for (const [k, v, label] of SW[mode]) {
+      const b = document.createElement("button");
+      b.className = "sw"; b.setAttribute("aria-pressed", color[mode] === k); b.setAttribute("aria-label", label);
+      b.innerHTML = '<span style="background:var(' + v + ')"></span>';
+      b.onclick = () => { color[mode] = k; store.set("colors", color); drawSubrow(); };
+      row.appendChild(b);
+    }
+  }
+  if (mode === "pen") {
+    const l = document.createElement("label"); l.className = "tog";
+    l.innerHTML = '<input type="checkbox" id="fingerTog"' + (fingerDraw ? " checked" : "") + '> 손가락으로도 쓰기';
+    row.appendChild(l);
+    l.querySelector("input").onchange = ev => { fingerDraw = ev.target.checked; store.set("finger", fingerDraw); setMode("pen"); };
+  } else {
+    const h = document.createElement("span"); h.className = "hint"; h.textContent = HINT[mode];
+    row.appendChild(h);
+  }
+  row.appendChild(save);
+}
+function setMode(m) {
+  mode = m;
+  for (const t of ["read", "pen", "hl", "ul", "erase"]) $("t-" + t).setAttribute("aria-pressed", t === m);
+  const pg = document.querySelector(".page");
+  pg.classList.toggle("drawing", m === "pen" || m === "erase");
+  pg.classList.toggle("finger", (m === "pen" && fingerDraw));
+  pg.classList.toggle("marking", m === "hl" || m === "ul");
+  drawSubrow();
+}
+$("t-read").onclick = () => setMode("read");
+$("t-pen").onclick = () => setMode("pen");
+$("t-hl").onclick = () => setMode("hl");
+$("t-ul").onclick = () => setMode("ul");
+$("t-erase").onclick = () => setMode("erase");
+$("t-undo").onclick = undo;
+setMode("read");
+
+/* ---------- picker ---------- */
+let pickTab = pos.b < 39 ? "OT" : "NT", pickBook = null;
+function drawPicker() {
+  const grid = $("grid");
+  if (pickBook === null) {
+    $("sheetTitle").textContent = "책 고르기";
+    $("back").hidden = true; $("tabs").hidden = false;
+    $("tabOT").setAttribute("aria-selected", pickTab === "OT");
+    $("tabNT").setAttribute("aria-selected", pickTab === "NT");
+    grid.className = "grid";
+    const [s, e] = pickTab === "OT" ? [0, 39] : [39, 66];
+    grid.innerHTML = BOOKS.slice(s, e).map((bk, i) => {
+      const has = Object.keys(known).some(k => k.startsWith("b" + (s + i) + "c"));
+      return '<button class="cell' + (s + i === pos.b ? " on" : "") + (has ? " has" : "") + '" data-b="' + (s + i) + '">' + bk[0] + (readCount(s + i) ? '<br><small style="color:var(--read)">✓ ' + readCount(s + i) + "/" + bk[1] + "</small>" : "") + "</button>";
+    }).join("");
+  } else {
+    const n = BOOKS[pickBook][1];
+    if (n === 1) { closePicker(); go({ b: pickBook, c: 1 }); return; }
+    $("sheetTitle").textContent = BOOKS[pickBook][0] + " · " + (pickBook === 18 ? "편" : "장") + " 고르기";
+    $("back").hidden = false; $("tabs").hidden = true;
+    grid.className = "grid ch";
+    let h = "";
+    for (let c = 1; c <= n; c++) h += '<button class="cell' + (pickBook === pos.b && c === pos.c ? " on" : "") + (known["b" + pickBook + "c" + c] ? " has" : "") + (isRead("b" + pickBook + "c" + c) ? " read" : "") + '" data-c="' + c + '">' + c + "</button>";
+    grid.innerHTML = h;
+  }
+}
+function openPicker() {
+  pickTab = pos.b < 39 ? "OT" : "NT";
+  pickBook = BOOKS[pos.b][1] > 1 ? pos.b : null; // straight to this book's chapters; "‹ 다른 책" goes to the book list
+  drawPicker(); $("sheet").hidden = false; $("sheet").scrollTop = 0; document.body.style.overflow = "hidden";
+  const on = $("grid").querySelector(".cell.on");
+  if (on && on.getBoundingClientRect().bottom > innerHeight - 20) on.scrollIntoView({ block: "center" });
+}
+function closePicker() { $("sheet").hidden = true; document.body.style.overflow = ""; }
+$("grid").addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.b !== undefined) { pickBook = +t.dataset.b; drawPicker(); $("sheet").scrollTop = 0; loadBook(pickBook).catch(() => {}); }
+  else if (t.dataset.c !== undefined) { closePicker(); go({ b: pickBook, c: +t.dataset.c }); }
+});
+$("tabOT").onclick = () => { pickTab = "OT"; drawPicker(); };
+$("tabNT").onclick = () => { pickTab = "NT"; drawPicker(); };
+$("back").onclick = () => { pickBook = null; drawPicker(); };
+$("close").onclick = closePicker;
+$("where").onclick = openPicker;
+$("prev").onclick = $("prev2").onclick = () => go(step(-1));
+$("next").onclick = $("next2").onclick = () => go(step(1));
+$("fminus").onclick = () => bump(-1);
+$("fplus").onclick = () => bump(1);
+$("night").onclick = () => { night = !night; store.set("night", night); applyNight(night); redraw(); paintMarks(); };
+document.addEventListener("keydown", e => {
+  if (!$("find").hidden) { if (e.key === "Escape") closeFind(); return; }
+  if (!$("plan").hidden) { if (e.key === "Escape") closePlan(); return; }
+  if (!$("sheet").hidden) { if (e.key === "Escape") closePicker(); return; }
+  if ((e.metaKey || e.ctrlKey) && e.key === "z") { e.preventDefault(); undo(); return; }
+  if (e.key === "ArrowLeft") go(step(-1));
+  if (e.key === "ArrowRight") go(step(1));
+});
+
+
+/* ---------- reading log (읽기표) ---------- */
+// readLog: {"b22c6": time}. A positive time means "read on that day"; a negative one means "unchecked at that time",
+// so the newest choice wins when this device and the account copy are merged.
+const readLog = store.get("readLog", {});
+const isRead = k => readLog[k] > 0;
+function readCount(b) { let n = 0; for (let c = 1; c <= BOOKS[b][1]; c++) if (isRead("b" + b + "c" + c)) n++; return n; }
+function mergeRead(other) {
+  let changedHere = false, extraHere = false;
+  for (const k in other) { const v = +other[k]; if (!v) continue; if (!(k in readLog) || Math.abs(v) > Math.abs(readLog[k])) { readLog[k] = v; changedHere = true; } }
+  for (const k in readLog) if (!(k in other) || Math.abs(readLog[k]) > Math.abs(+other[k])) extraHere = true;
+  return { changedHere, extraHere };
+}
+let readTimer = null;
+function pushRead() {
+  if (dbState !== "on") return;
+  clearTimeout(readTimer);
+  readTimer = setTimeout(() => {
+    saving = saving.then(async () => {
+      try {
+        const ref = db.doc("meta/reading");
+        const snap = await ref.get();
+        if (snap.exists && snap.data().log) { if (mergeRead(snap.data().log).changedHere) { store.set("readLog", readLog); refreshRead(); } }
+        await ref.set({ log: Object.assign({}, readLog), t: Date.now() });
+      } catch (e) {}
+    });
+  }, 600);
+}
+function fmtDay(t) { const d = new Date(t); return (d.getMonth() + 1) + "월 " + d.getDate() + "일"; }
+function setRead(k, on) { readLog[k] = on ? Date.now() : -Date.now(); store.set("readLog", readLog); pushRead(); refreshRead(); }
+function drawReadBtn() {
+  const k = keyOf(pos), on = isRead(k), unit = pos.b === 18 ? "편" : "장";
+  const btn = $("readBtn");
+  btn.setAttribute("aria-pressed", on);
+  btn.innerHTML = on ? "✓ 읽었어요<small>" + fmtDay(readLog[k]) + " · 다시 누르면 취소</small>" : "이 " + unit + " 다 읽었어요<small>누르면 읽기표에 표시돼요</small>";
+  const base = (pos.b < 39 ? "구약" : "신약") + " · 국한문 개역개정";
+  $("sub").textContent = on ? base + " · ✓ 읽음" : base;
+}
+function refreshRead() { drawReadBtn(); if (!$("plan").hidden) drawPlan(); if (!$("sheet").hidden) drawPicker(); }
+$("readBtn").onclick = () => setRead(keyOf(pos), !isRead(keyOf(pos)));
+
+let checking = false;
+function drawPlan() {
+  let all = 0, ot = 0, nt = 0;
+  const parts = [];
+  for (let b = 0; b < BOOKS.length; b++) {
+    if (b === 0) parts.push('<h3 class="ptest">구약</h3>');
+    if (b === 39) parts.push('<h3 class="ptest">신약</h3>');
+    const n = BOOKS[b][1], r = readCount(b);
+    all += r; if (b < 39) ot += r; else nt += r;
+    let cells = "";
+    for (let c = 1; c <= n; c++) {
+      const k = "b" + b + "c" + c;
+      cells += '<button class="pc' + (isRead(k) ? " r" : "") + (b === pos.b && c === pos.c ? " cur" : "") + '" data-b="' + b + '" data-c="' + c + '" aria-label="' + BOOKS[b][0] + " " + c + (isRead(k) ? " 읽음" : "") + '">' + c + "</button>";
+    }
+    parts.push('<section class="pbook"><div class="pbhead"><b>' + BOOKS[b][0] + '</b><span class="' + (r === n ? "done" : "") + '">' + (r === n ? "✓ 다 읽음 " : "") + r + " / " + n + "</span></div><div class=\"pgrid\">" + cells + "</div></section>");
+  }
+  const pct = Math.round(all / 1189 * 1000) / 10;
+  $("planSum").innerHTML = '<div class="sum-big">' + all.toLocaleString() + "장<small>/ 1,189장 · " + pct + "%</small></div>" +
+    '<div class="meter"><i style="width:' + (all / 1189 * 100) + '%"></i></div>' +
+    '<div class="sum-rows"><span>구약 <b>' + ot + "</b> / 929</span><span>신약 <b>" + nt + "</b> / 260</span></div>";
+  $("planBody").innerHTML = parts.join("");
+  $("planBody").classList.toggle("checking", checking);
+}
+function openPlan() {
+  closePicker();
+  checking = false; $("checkTog").checked = false; $("planTip").textContent = "장 번호를 누르면 그 장으로 가요.";
+  drawPlan(); $("plan").hidden = false; document.body.style.overflow = "hidden";
+  const cur = $("planBody").querySelector(".pc.cur");
+  if (cur) cur.scrollIntoView({ block: "center" });
+}
+function closePlan() { $("plan").hidden = true; document.body.style.overflow = ""; }
+$("planBody").addEventListener("click", e => {
+  const t = e.target.closest(".pc"); if (!t) return;
+  const b = +t.dataset.b, c = +t.dataset.c, k = "b" + b + "c" + c;
+  if (checking) { setRead(k, !isRead(k)); return; }
+  closePlan(); go({ b, c });
+});
+$("checkTog").onchange = e => {
+  checking = e.target.checked;
+  $("planTip").textContent = checking ? "장 번호를 누를 때마다 읽음 / 안 읽음이 바뀌어요." : "장 번호를 누르면 그 장으로 가요.";
+  $("planBody").classList.toggle("checking", checking);
+};
+$("planBtn").onclick = $("planTop").onclick = $("planPick").onclick = openPlan;
+$("planClose").onclick = closePlan;
+async function loadReadFromAccount() {
+  try {
+    const snap = await db.doc("meta/reading").get();
+    const res = mergeRead(snap.exists && snap.data().log ? snap.data().log : {});
+    if (res.changedHere) { store.set("readLog", readLog); refreshRead(); }
+    if (res.extraHere) pushRead();
+  } catch (e) {}
+}
+
+/* ---------- search (찾기): words across the whole Bible, or jump to a reference ---------- */
+let pendingV = 0;
+function flashVerse(v) {
+  const els = [...$("text").querySelectorAll(".v")];
+  const el = els.find(x => +x.dataset.v >= v) || els[els.length - 1];
+  if (!el) return;
+  el.scrollIntoView({ block: "center" });
+  el.classList.add("flash");
+  setTimeout(() => el.classList.remove("flash"), 2500);
+}
+// hanja -> hangul reading, one syllable per character, so positions line up with the original text
+const HK = "一丁七丈三上下不且世中丸丹主久之乏乘九乞乳乾亂事二于五井亡交亦亨享亭亶人仁今介仔仕他付仙代令以仰仲件任企伍伏伐休伯伸位低住佐作佩使來侈例侍侔供依侮侵便係促俊俗保信修俯倉個倍値倨假偉偏健側偵偶傍傑備傭傲傳債傷傾像僕僚僞價償優兀元兄充兆先光免兒入內全八公共兵其具典兼冊再冑冒冕冠凄凉凡凱凳凶出函刀分切刑列初判別利到制刺刻則削前剛剝副割創劃劇劍力功加助努劫勇勉動務勝勞募勢勤勵勸勿包化北匠匣匹區十千午半卑卒卓協南博卜占卦印危卽厚原去參友反叔取受叛口古句只召叭可史右司各合吉同名后吏吐向君吟否吩吸告周呪味呻呼命咆和咐哀品員哭哮哲唐唯唱商問啓喂善喇喊喚喜喝喩喪單嗇嗚嗣嘆嘲嘶器噴嚴囊囚四回因困固國圍園圓圖團土在圭地均坐坑坦垂型埋城域執培基堂堅堡堪報場堵塔塗塘塞塵塹境墓增墟墮墾壁壇壓壕壘壞士壯壻壽夕外多夜夢大天太夫央失奇奉奏契奔套奠奢奧奪奮女奴奸好如妃妄妓妖妙妨妬妹妻妾姉始姑姓委姙姦姨姪姻威娛娠娶娼婆婚婢婦媒媤嫁嫂嫉嫌嬪子孔孕字存孝季孤孫學宇守安完宗官宙定客宣室宥宦宮宰害宴家容宿寂寃寄密富寒寓寞察寡寢實寧審寫寬寵寶寸封將專尊尋對導小少尙就尺尾局居屈屋屍展屠層屬屯山岳岸峙峻崇嶺嶽巖川巡巢工左巧巨巫差己已巾市布希帝帥師席帳帶常帽幅幕幟幣干平年幸幻幼幽床序底府度座庫庭庶康廊廠廢廣廳延建廻弄弇弊式弔引弛弟弱張强形彩彫影彷役彼往征待徊律後徑徒得徘從御徨復微徵德徹心必忌忍志忠快念忽忿怒怖思怠急性怨怪怯恍恐恒恕恢恣恤恥恨恩恭息悅悔悖悟患悲悴悶悼悽情惑惚惜惠惡惱想惻愁愆愉意愕愚愛感愼愾慇慈態慌慕慘慢慣慧慨慮慰慾憂憊憎憐憑憔憚憤憶憺懃懇應懦懲成戒或戚戟戮戰戱戴戶房所手才打扶批承技抄把抑投抗折抛抵抹拍拒拓拔拘招拜拷持指按振挽捐捕捨捷掃掌排掘掠採探接推掩措揀提揚換握揮援揷損搖搜搬搾摘撑撤撥播撲擇擊操擔據擧擴擾攄攝攣攪支收改攻放政故效敎敏救敗敢散敬整敵數文斑斗料斜斟斤斥新斷方於施族旒旗日旬旱旺昆昇昌明昏易星春昧是昴時晝晩普景晶智暇暗暢暫暴曝曠曲更書曾最會月有服朔望朝期木未末本朱朴材村杖杜束東板枋林果架柏染柔柱柵査根格栽桂桃案桶條械棄棕森棺椄椅植楊楓楔楚楪業極榮榴構槌槍樂樓標模樣樹橄機橫檠檢櫃櫚權欌欖欠次欲欺欽歆歌歎歡止正此步武歲歷歸死殃殄殆殖殘段殺殿毁毆母每毒比毛民氣水永汁求汎汚江池決沃沈沌沐沒沓沙沮河油治沿況泄泉法波注泰洋洗洞津洩洪洶活洽派流浪浮浴海消涉涯液淑淡淨淫混淸淺添減渡測港渴湖湧源準溢溪溫滅滯滿漁漂漆漏演漠漢漫漲漸潑潔潛潤潮潺澤激濁濕濟濤濫濯瀆瀑瀝灌灣火灰災炎烈焚無焦焰然煎煙煩煽熟熱燈燒燔營燥燦燭爐爛爭爲爵父爻爽牀片版牌牙牛牧物牲特犧犯狀狂狡狹狽猛猜猾獄獅獨獲獸獺獻玄玆率玉王珀珊珍珠班現球理琥琴琵琶瑙瑚瑞瑪璃璧環甁甕甚生産甥用田由甲申男界畏留畜畢略番異當疆疑疫疲疹疾病症痔痕痙痛瘍瘠瘦瘧療癎癒登發白百皂的皇皮皿益盒盛盜盞盟盡監盤目盲直相眉看眞眷眼着督睦睾瞞瞬瞳矜知短石砂砦砲破硏硬碍碎碑碧確磐磨磬礁礎示祀祈祖祝神祠票祭祿禁禍福禦禧禮禱禿秀私秋秘租秩移稀稅程稟種稱穀穩穫穴究穹空穽突窄窓窟窮竊立站竝竟章竣竪端競笑笙笞符第筆等筍筒答策箔算管箱箴節範篇築篤簡簧簫簿籍粉粥粧粹精糞糧系約紅紊納純紗紙紛素索紫細終絃組絆結絡給統絲絶經綠維綱網綸綻綿緊緋緘線緞緣編練縛縞縮縱總績繁織繡繩繼續纏缺罪置罰署罷羊美羞義習翠翡老考者耐耕聖聞聯聰聲職聽肅肉肝肢肥育肺胃背胎胞胡胸能脅脈脚脫腐腑腫腰腸腹膚膜膝膳膽臀臆臟臣臨自臭至致臺與興舊舍舟航般舶船良艱色芥花芸芹苑苛苟若苦英茂茴草荒荷莊莖莫菓菖菜華萄萎萬落葉著葡葬蒲蒸蒼蓄蓋蔑蔬蕃蕩蕪薄薦藉藏藥蘇虐虔處虛虜號蛇蜜蝎蝗蟲蠟蠻血衆行術街衛衝衣表衰衷袋袍被裁裔裕補裝製複褒褓褸襁襲西要覆見規視親覺觀角解觸言計討訓託記訝訟訣訥訪設許訴診註詐詔評詛詞試詩詭詰話該詳誇認誓誕誘語誠誡誤說課誹調諂談請論諮諷諸諾謀謂謄謗謙講謝謹證識譜警譬譯議譴護譽讀變讐讒讓讚谷豆豊象豪豫豹貌貞負財貢貧貨貪貫責貯貰貴買貸費貿賀資賊賜賞賠賢賣賤賦質賴贊贖赤赦赫走赴起越足距跡路踐蹂蹟躁躇躊躪身軀軌軍軟軸較輔輕輩輪輯輸輿轄轆轉轎轤辛辟辨辭辯辱農迂迅迎近迫述迷迹追退送逃逆途通速造逮週進逸逼逾遂遇遊運遍過遑道達違遜遠遣適遮遲遵選遺避還邊邑邦邪郞部郭都鄕鄙鄭酋酌配酒酬酵酷醉醋醒醜醫醱釋里重野量金釘針鈉鈍鉢銀銅銘銳鋒錄錘錚錢錫鍊鍍鍛鍮鎔鎖鎚鎭鏃鏡鐵鑑鑛長門閉開閑閒間閣閥閱闊闕闖關防阿附降限陟院陣除陪陰陳陷陸陽隊階隔際障隨險隱隻雀雄雅集雇雙雜離難雨雲雹需震霧露靈靑靜非面革鞍音響頂順頌頑頒頓領頭題額顔願顚類顯風飜食飢飮飯飼飽飾養餐餘餞餠館饉饋饌饑饒饗首香馬馭駁駐駝駿騎騰騷驅驕驗驚驛骨骸髓體高髥髮鬚鬪鬱鬼魁魂魔魚鮮鰐鳥鴣鵝鶴鷓鷹鷺鸕鹵鹽麗麥麻麾黃黑黙黜點黨鼓齊車喇癩螺樂落駱亂欄藍襤拉廊朗浪狼來冷勞擄櫓老路祿綠錄論弄賂樓漏累陋勒凌樂諾便復不索參辰掠兩糧良諒量女旅歷年戀練聯蓮連鍊列劣裂廉念令羚靈領例禮隸惡料龍流琉留硫六戮陸律慄利履理痢裏里離吝臨立狀切洞暴行降", HR = "일정칠장삼상하불차세중환단주구지핍승구걸유건란사이우오정망교역형향정단인인금개자사타부선대령이앙중건임기오복벌휴백신위저주좌작패사래치례시모공의모침편계촉준속보신수부창개배치거가위편건측정우방걸비용오전채상경상복료위가상우올원형충조선광면아입내전팔공공병기구전겸책재주모면관처량범개등흉출함도분절형렬초판별리도제자각칙삭전강박부할창획극검력공가조노겁용면동무승로모세근려권물포화북장갑필구십천오반비졸탁협남박복점괘인위즉후원거참우반숙취수반구고구지소팔가사우사각합길동명후리토향군음부분흡고주주미신호명포화부애품원곡효철당유창상문계위선라함환희갈유상단색오사탄조시기분엄낭수사회인곤고국위원원도단토재규지균좌갱탄수형매성역집배기당견보감보장도탑도당새진참경묘증허타간벽단압호루괴사장서수석외다야몽대천태부앙실기봉주계분투전사오탈분녀노간호여비망기요묘방투매처첩자시고성위임간이질인위오신취창파혼비부매시가수질혐빈자공잉자존효계고손학우수안완종관주정객선실유환궁재해연가용숙적원기밀부한우막찰과침실령심사관총보촌봉장전존심대도소소상취척미국거굴옥시전도층속둔산악안치준숭령악암천순소공좌교거무차기이건시포희제수사석장대상모폭막치폐간평년행환유유상서저부도좌고정서강랑창폐광청연건회롱감폐식조인이제약장강형채조영방역피왕정대회률후경도득배종어황복미징덕철심필기인지충쾌념홀분로포사태급성원괴겁황공항서회자휼치한은공식열회패오환비췌민도처정혹홀석혜악뇌상측수건유의악우애감신개은자태황모참만관혜개려위욕우비증련빙초탄분억담근간응나징성계혹척극륙전희대호방소수재타부비승기초파억투항절포저말박거척발구초배고지지안진만연포사첩소장배굴략채탐접추엄조간제양환악휘원삽손요수반착적탱철발파박택격조담거거확요터섭련교지수개공방정고효교민구패감산경정적수문반두료사짐근척신단방어시족류기일순한왕곤승창명혼역성춘매시묘시주만보경정지가암창잠폭폭광곡경서증최회월유복삭망조기목미말본주박재촌장두속동판방림과가백염유주책사근격재계도안통조계기종삼관접의식양풍설초접업극영류구퇴창락루표모양수감기횡경검궤려권장람흠차욕기흠흠가탄환지정차보무세력귀사앙진태식잔단살전훼구모매독비모민기수영즙구범오강지결옥침돈목몰답사저하유치연황설천법파주태양세동진설홍흉활흡파류랑부욕해소섭애액숙담정음혼청천첨감도측항갈호용원준일계온멸체만어표칠루연막한만창점발결잠윤조잔택격탁습제도람탁독폭력관만화회재염렬분무초염연전연번선숙열등소번영조찬촉로란쟁위작부효상상편판패아우목물생특희범상광교협패맹시활옥사독획수달헌현자솔옥왕박산진주반현구리호금비파노호서마리벽환병옹심생산생용전유갑신남계외류축필략번이당강의역피진질병증치흔경통양척수학료간유등발백백조적황피명익합성도잔맹진감반목맹직상미간진권안착독목고만순동긍지단석사채포파연경애쇄비벽확반마경초초시사기조축신사표제록금화복어희례도독수사추비조질이희세정품종칭곡온확혈구궁공정돌착창굴궁절립참병경장준수단경소생태부제필등순통답책박산관상잠절범편축독간황소부적분죽장수정분량계약홍문납순사지분소색자세종현조반결락급통사절경록유강망륜탄면긴비함선단연편련박호축종총적번직수승계속전결죄치벌서파양미수의습취비로고자내경성문련총성직청숙육간지비육폐위배태포호흉능협맥각탈부부종요장복부막슬선담둔억장신림자취지치대여흥구사주항반박선량간색개화운근원가구약고영무회초황하장경막과창채화도위만락엽저포장포증창축개멸소번탕무박천자장약소학건처허로호사밀갈황충랍만혈중행술가위충의표쇠충대포피재예유보장제복포보루강습서요복견규시친각관각해촉언계토훈탁기아송결눌방설허소진주사조평저사시시궤힐화해상과인서탄유어성계오설과비조첨담청론자풍제락모위등방겸강사근증식보경비역의견호예독변수참양찬곡두풍상호예표모정부재공빈화탐관책저세귀매대비무하자적사상배현매천부질뢰찬속적사혁주부기월족거적로천유적조저주린신구궤군연축교보경배륜집수여할록전교로신피변사변욕농우신영근박술미적추퇴송도역도통속조체주진일핍유수우유운편과황도달위손원견적차지준선유피환변읍방사랑부곽도향비정추작배주수효혹취초성추의발석리중야량금정침납둔발은동명예봉록추쟁전석련도단유용쇄추진족경철감광장문폐개한한간각벌열활궐틈관방아부강한척원진제배음진함륙양대계격제장수험은척작웅아집고쌍잡리난우운박수진무로령청정비면혁안음향정순송완반돈령두제액안원전류현풍번식기음반사포식양찬여전병관근궤찬기요향수향마어박주타준기등소구교험경역골해수체고염발수투울귀괴혼마어선악조고아학자응로로로염려맥마휘황흑묵출점당고제차라라라락락락란란람람랍랑랑랑랑래랭로로로로로록록록론롱뢰루루루루륵릉락락편복불색참진략량량량량량녀려력년련련련련련련렬렬렬렴념령령령령례례례악료룡류류류류륙륙륙률률리리리리리리리린림립상절동폭행강";
+const HMAP = {}; for (let i = 0; i < HK.length; i++) HMAP[HK[i]] = HR[i];
+const isHan = ch => /[\u3400-\u9fff\uf900-\ufaff]/.test(ch);
+function dueum(syl) { // word-initial sound rule: 女子 reads 여자, 良心 reads 양심
+  const c = syl.charCodeAt(0) - 0xAC00; if (c < 0 || c > 11171) return syl;
+  const cho = Math.floor(c / 588), jung = Math.floor(c % 588 / 28), jong = c % 28;
+  const y = [2, 3, 6, 7, 12, 17, 20].includes(jung);
+  let n = cho;
+  if (cho === 5) n = y ? 11 : 2; else if (cho === 2 && y) n = 11;
+  return String.fromCharCode(0xAC00 + n * 588 + jung * 28 + jong);
+}
+function reading(t) {
+  let out = "";
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i], r = HMAP[ch];
+    if (!r) { out += ch; continue; }
+    const prev = i ? t[i - 1] : " ";
+    out += /[\s"'“‘(\[「『,.]/.test(prev) || i === 0 ? dueum(r) : r;
+  }
+  return out;
+}
+const ABBR = ["창","출","레","민","신","수","삿","룻","삼상","삼하","왕상","왕하","대상","대하","스","느","에","욥","시","잠","전","아","사","렘","애","겔","단","호","욜","암","옵","욘","미","나","합","습","학","슥","말","마","막","눅","요","행","롬","고전","고후","갈","엡","빌","골","살전","살후","딤전","딤후","딛","몬","히","약","벧전","벧후","요일","요이","요삼","유","계"];
+function parseRef(q) {
+  const m = /^\s*([\uAC00-\uD7A3]+?)\s*(\d+)\s*(?:(?:[:：.,]|장|편)\s*(?:(\d+)\s*절?)?)?\s*$/.exec(q);
+  if (!m) return null;
+  let b = ABBR.indexOf(m[1]);
+  if (b < 0) b = BOOKS.findIndex(x => x[0] === m[1]);
+  if (b < 0 && m[1] === "시편") b = 18;
+  if (b < 0) return null;
+  const c = +m[2], v = m[3] ? +m[3] : 0;
+  if (c < 1 || c > BOOKS[b][1]) return { bad: BOOKS[b][0] + " " + BOOKS[b][1] + (b === 18 ? "편" : "장") + "까지만 있어요." };
+  return { b, c, v };
+}
+let index = null, indexing = null;
+function buildIndex() {
+  if (indexing) return indexing;
+  let done = 0;
+  indexing = Promise.all(BOOKS.map((_, b) => loadBook(b).then(d => { done++; $("findStat").textContent = "성경 전체를 불러오는 중… " + done + " / 66권"; return d; })))
+    .then(books => {
+      const list = [];
+      books.forEach((d, b) => d.c.forEach((vs, ci) => vs.forEach(v => {
+        const t = v[1].replace(/^○/, "").replace(/(\d{1,2}|[\u1100-\u1112])\)/g, "");
+        list.push({ b, c: ci + 1, v: v[0], r: v[2] || 0, t, k: reading(t) });
+      })));
+      index = list; return list;
+    })
+    .catch(e => { indexing = null; throw e; });
+  return indexing;
+}
+let hits = [], shown = 0, scope = "all", lastQ = "";
+function markHTML(t, q, k) {
+  const out = []; let i = 0;
+  const lt = t, lk = k;
+  while (i < lt.length) {
+    let j = lt.indexOf(q, i), j2 = lk.indexOf(q, i);
+    if (j < 0 || (j2 >= 0 && j2 < j)) j = j2;
+    if (j < 0) break;
+    out.push(esc(t.slice(i, j)), "<mark>", esc(t.slice(j, j + q.length)), "</mark>");
+    i = j + q.length;
+  }
+  out.push(esc(t.slice(i)));
+  return out.join("");
+}
+function drawHits() {
+  const list = hits.filter(h => scope === "all" || (scope === "ot" ? h.b < 39 : h.b >= 39));
+  const ot = hits.filter(h => h.b < 39).length;
+  $("findTabs").hidden = !hits.length;
+  for (const t of $("findTabs").children) {
+    t.setAttribute("aria-selected", t.dataset.s === scope);
+    t.textContent = { all: "전체 " + hits.length, ot: "구약 " + ot, nt: "신약 " + (hits.length - ot) }[t.dataset.s];
+  }
+  $("findStat").textContent = hits.length ? "‘" + lastQ + "’ 이(가) " + hits.length.toLocaleString() + "절에 나와요." : "‘" + lastQ + "’ 이(가) 나오는 절이 없어요.";
+  $("findRes").innerHTML = list.slice(0, shown).map(h => {
+    const i = hits.indexOf(h);
+    return '<button class="sr" data-i="' + i + '"><b>' + BOOKS[h.b][0] + " " + h.c + ":" + (h.r ? h.r + "-" : "") + h.v + "</b>" + markHTML(h.t, lastQ, h.k) + "</button>";
+  }).join("");
+  $("findMore").hidden = list.length <= shown;
+  $("findMore").textContent = "더 보기 (" + (list.length - shown).toLocaleString() + "절 남음)";
+}
+async function runFind(q) {
+  q = q.trim(); if (!q) return;
+  const ref = parseRef(q);
+  if (ref && !ref.bad) { closeFind(); pendingV = ref.v; go({ b: ref.b, c: ref.c }); return; }
+  if (ref && ref.bad) { $("findStat").textContent = ref.bad; $("findRes").innerHTML = ""; $("findMore").hidden = true; $("findTabs").hidden = true; return; }
+  lastQ = q; scope = "all"; shown = 100; $("findRes").innerHTML = ""; $("findMore").hidden = true; $("findTabs").hidden = true;
+  let list;
+  try { list = await buildIndex(); }
+  catch (e) { $("findStat").textContent = "성경을 다 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."; return; }
+  if (q !== lastQ) return;
+  hits = list.filter(h => h.t.includes(q) || h.k.includes(q));
+  drawHits();
+}
+function openFind() {
+  closePicker(); closePlan();
+  $("find").hidden = false; document.body.style.overflow = "hidden";
+  setTimeout(() => { try { $("findQ").focus(); $("findQ").select(); } catch (e) {} }, 50);
+}
+function closeFind() { $("find").hidden = true; document.body.style.overflow = ""; }
+$("findForm").addEventListener("submit", e => { e.preventDefault(); $("findQ").blur(); runFind($("findQ").value); });
+$("findRes").addEventListener("click", e => {
+  const t = e.target.closest(".sr"); if (!t) return;
+  const h = hits[+t.dataset.i]; closeFind(); pendingV = h.r || h.v; go({ b: h.b, c: h.c });
+});
+$("findTabs").addEventListener("click", e => { const t = e.target.closest(".tab"); if (!t) return; scope = t.dataset.s; shown = 100; drawHits(); });
+$("findMore").onclick = () => { shown += 200; drawHits(); };
+$("findTop").onclick = $("findPick").onclick = openFind;
+$("findClose").onclick = closeFind;
+
+
+/* ---------- lock (password once per device) and decryption ---------- */
+const LOCK = { salt: "6lmmcjoMTHZHo3OrBUrffQ==", iter: 250000 };
+let aesKey = null;
+const b64 = { to: u => btoa(String.fromCharCode(...new Uint8Array(u))), from: s => Uint8Array.from(atob(s), c => c.charCodeAt(0)) };
+async function decryptBuf(buf) {
+  const u = new Uint8Array(buf);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.slice(0, 12) }, aesKey, u.slice(12));
+  return new TextDecoder().decode(plain);
+}
+async function tryKey(raw) {
+  aesKey = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+  const r = await fetch("data/check.bin");
+  if (!r.ok) throw new Error("net");
+  try { return (await decryptBuf(await r.arrayBuffer())) === "ok"; } catch (e) { return false; }
+}
+async function deriveRaw(pw) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw.normalize("NFC")), "PBKDF2", false, ["deriveBits"]);
+  return crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: b64.from(LOCK.salt), iterations: LOCK.iter }, base, 256);
+}
+function unlock() {
+  return new Promise(async done => {
+    const saved = store.get("lockKey", null);
+    if (saved && saved.salt === LOCK.salt) {
+      try { if (await tryKey(b64.from(saved.k))) { done(); return; } } catch (e) { done(); return; }
+    }
+    const box = $("lock"); box.hidden = false;
+    const msg = $("lockMsg");
+    setTimeout(() => $("lockPw").focus(), 50);
+    $("lockForm").onsubmit = async e => {
+      e.preventDefault();
+      const pw = $("lockPw").value.trim();
+      if (!pw) return;
+      msg.textContent = "여는 중…"; msg.classList.remove("bad");
+      try {
+        const raw = await deriveRaw(pw);
+        if (await tryKey(raw)) {
+          store.set("lockKey", { salt: LOCK.salt, k: b64.to(raw) });
+          box.hidden = true; done();
+        } else { msg.textContent = "비밀번호가 달라요. 다시 넣어 주세요."; msg.classList.add("bad"); $("lockPw").select(); }
+      } catch (err) { msg.textContent = "인터넷에 연결된 상태에서 처음 한 번 열어 주세요."; msg.classList.add("bad"); }
+    };
+  });
+}
+// Notes and the reading log written in the old (Claude) page come in once, without overwriting anything newer here.
+async function importSeed() {
+  if (store.get("seedDone", false)) return;
+  try {
+    const r = await fetch("data/seed.bin"); if (!r.ok) return;
+    const s = JSON.parse(await decryptBuf(await r.arrayBuffer()));
+    const n = mergeBackup(s);
+    store.set("seedDone", true);
+    if (n) render();
+  } catch (e) {}
+}
+function mergeBackup(s) {
+  let n = 0;
+  for (const k in (s.notes || {})) {
+    const cur = store.get("n:" + k, null), inc = s.notes[k];
+    if (!inc || (cur && (cur.t || 0) >= (inc.t || 0))) continue;
+    store.set("n:" + k, inc); known[k] = 1; n++;
+  }
+  store.set("knownKeys", known);
+  if (s.readLog) { const res = mergeRead(s.readLog); if (res.changedHere) { store.set("readLog", readLog); refreshRead(); n++; } }
+  return n;
+}
+function makeBackup() {
+  const notes = {};
+  for (const k in known) { const v = store.get("n:" + k, null); if (v) notes[k] = v; }
+  return { app: "hanja-bible", v: 1, at: Date.now(), notes, readLog };
+}
+$("bkSave").onclick = async () => {
+  const d = new Date(), name = "성경필기-" + d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0") + ".json";
+  const file = new File([JSON.stringify(makeBackup())], name, { type: "application/json" });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); $("bkMsg").textContent = "백업 파일을 보냈어요."; return; }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  $("bkMsg").textContent = "백업 파일을 저장했어요.";
+};
+$("bkLoad").onclick = () => $("bkFile").click();
+$("bkFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const s = JSON.parse(await f.text());
+    if (s.app !== "hanja-bible") throw new Error("x");
+    const n = mergeBackup(s); render();
+    $("bkMsg").textContent = n ? "백업을 불러왔어요." : "이미 다 들어 있어요.";
+  } catch (err) { $("bkMsg").textContent = "이 파일은 불러올 수 없어요."; }
+};
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+/* ---------- start ---------- */
+// This copy has no Claude account behind it: the lock screen opens it, and notes stay on this device.
+unlock().then(() => {
+  render();
+  importSeed();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+});
+(async () => {
+  const d = null;
+  db = d; dbState = "off";
+  if (dbState === "off") return;
+  loadReadFromAccount();
+  try {
+    const snap = await db.doc("meta/index").get();
+    const keys = snap.exists && snap.data().keys;
+    if (keys && typeof keys === "object") { for (const k in keys) known[k] = 1; store.set("knownKeys", known); }
+  } catch (e) {}
+  render(); // reload this chapter's notes from the account
+})();
+</script>
+
+</body>
+</html>
