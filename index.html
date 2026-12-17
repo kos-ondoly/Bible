@@ -245,6 +245,9 @@ canvas.ink { position: absolute; left: 0; top: 0; pointer-events: none; touch-ac
 .lock p { font-size: 18px; line-height: 1.6; color: var(--ink-soft); margin: 0 0 18px; }
 .lock input { width: 100%; box-sizing: border-box; font-size: 22px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); margin-bottom: 12px; }
 .lock button { width: 100%; font-size: 20px; padding: 14px; border-radius: 12px; border: 0; background: var(--accent); color: #fff; font-weight: 700; cursor: pointer; }
+.lock .lock-caps { color: #c0392b; font-size: 16px; margin: -4px 0 10px; }
+.lock .lock-show { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; color: var(--ink-soft); margin: 0 0 14px; min-height: 44px; }
+.lock .lock-show input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
 .lock .lock-msg { margin: 14px 0 0; font-size: 17px; min-height: 1.6em; }
 .lock .lock-msg.bad { color: #c0392b; }
 .bk { margin: 28px 0 0; padding: 16px 18px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; }
@@ -264,7 +267,9 @@ canvas.ink { position: absolute; left: 0; top: 0; pointer-events: none; touch-ac
     <div class="lock-mark">聖經</div>
     <h1>국한문 개역개정 성경</h1>
     <p>비밀번호를 넣어 주세요.<br>이 기기에서는 처음 한 번만 넣으면 돼요.</p>
-    <input id="lockPw" type="password" inputmode="text" autocomplete="current-password" aria-label="비밀번호">
+    <input id="lockPw" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="current-password" aria-label="비밀번호">
+    <p class="lock-caps" id="lockCaps" hidden>Caps Lock(대문자 고정)이 켜져 있어요.</p>
+    <label class="lock-show"><input type="checkbox" id="lockShow"> 비밀번호 보이게</label>
     <button type="submit">열기</button>
     <p class="lock-msg" id="lockMsg"></p>
   </form>
@@ -424,7 +429,7 @@ function bump(d) { setFs(curFs() + 2 * d); }
 // A weak connection on the iPad can drop one request, so each book is tried up to four times
 // with a growing pause before the page gives up and shows a retry button.
 async function fetchBook(b) {
-  const url = "data/b" + String(b).padStart(2, "0") + ".bin";
+  const url = "data/b" + String(b).padStart(2, "0") + ".bin?v=" + LOCK.dv;
   let err;
   for (let i = 0; i < 4; i++) {
     try { const r = await fetch(url, { cache: i ? "reload" : "default" }); if (!r.ok) throw new Error(r.status); return JSON.parse(await decryptBuf(await r.arrayBuffer())); }
@@ -1231,7 +1236,7 @@ $("findClose").onclick = closeFind;
 
 
 /* ---------- lock (password once per device) and decryption ---------- */
-const LOCK = { salt: "Ly4/Ffcpa1QqGAwnmQgUpw==", iter: 250000 };
+const LOCK = { salt: "gcgScR3xPvPPkOPSnqpgUg==", iter: 250000, dv: "a1386a74" };
 let aesKey = null;
 const b64 = { to: u => btoa(String.fromCharCode(...new Uint8Array(u))), from: s => Uint8Array.from(atob(s), c => c.charCodeAt(0)) };
 async function decryptBuf(buf) {
@@ -1241,7 +1246,7 @@ async function decryptBuf(buf) {
 }
 async function tryKey(raw) {
   aesKey = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
-  const r = await fetch("data/check.bin");
+  const r = await fetch("data/check.bin?v=" + LOCK.dv, { cache: "no-store" });
   if (!r.ok) throw new Error("net");
   try { return (await decryptBuf(await r.arrayBuffer())) === "ok"; } catch (e) { return false; }
 }
@@ -1280,6 +1285,22 @@ function engToKor(s) {
 }
 
 
+// The other way: Korean typed by mistake for an English password ("ㅅㅐㅕ호ㅗㅁ" for "toughha") back to the keys pressed.
+function korToEng(s) {
+  const K = { "ㅂ":"q","ㅈ":"w","ㄷ":"e","ㄱ":"r","ㅅ":"t","ㅛ":"y","ㅕ":"u","ㅑ":"i","ㅐ":"o","ㅔ":"p","ㅁ":"a","ㄴ":"s","ㅇ":"d","ㄹ":"f","ㅎ":"g","ㅗ":"h","ㅓ":"j","ㅏ":"k","ㅣ":"l","ㅋ":"z","ㅌ":"x","ㅊ":"c","ㅍ":"v","ㅠ":"b","ㅜ":"n","ㅡ":"m","ㅃ":"Q","ㅉ":"W","ㄸ":"E","ㄲ":"R","ㅆ":"T","ㅒ":"O","ㅖ":"P",
+    "ㅘ":"hk","ㅙ":"ho","ㅚ":"hl","ㅝ":"nj","ㅞ":"np","ㅟ":"nl","ㅢ":"ml","ㄳ":"rt","ㄵ":"sw","ㄶ":"sg","ㄺ":"fr","ㄻ":"fa","ㄼ":"fq","ㄽ":"ft","ㄾ":"fx","ㄿ":"fv","ㅀ":"fg","ㅄ":"qt" };
+  const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ", JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ", JONG = " ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ";
+  let out = "";
+  for (const ch of s) {
+    const c = ch.charCodeAt(0) - 0xAC00;
+    if (c >= 0 && c < 11172) {
+      out += K[CHO[Math.floor(c / 588)]] + K[JUNG[Math.floor(c % 588 / 28)]];
+      if (c % 28) out += K[JONG[c % 28]];
+    } else out += K[ch] || ch;
+  }
+  return out;
+}
+
 async function deriveRaw(pw) {
   const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw.normalize("NFC")), "PBKDF2", false, ["deriveBits"]);
   return crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: b64.from(LOCK.salt), iterations: LOCK.iter }, base, 256);
@@ -1293,6 +1314,9 @@ function unlock() {
     const box = $("lock"); box.hidden = false;
     const msg = $("lockMsg");
     setTimeout(() => $("lockPw").focus(), 50);
+    const capsCheck = e => { if (e.getModifierState) $("lockCaps").hidden = !e.getModifierState("CapsLock"); };
+    $("lockPw").addEventListener("keyup", capsCheck); $("lockPw").addEventListener("keydown", capsCheck);
+    $("lockShow").onchange = e => { $("lockPw").type = e.target.checked ? "text" : "password"; };
     $("lockForm").onsubmit = async e => {
       e.preventDefault();
       const pw = $("lockPw").value.trim();
@@ -1300,7 +1324,7 @@ function unlock() {
       msg.textContent = "여는 중…"; msg.classList.remove("bad");
       try {
         // Password boxes on Windows type in English only, so Korean typed there arrives as "sksvhrgk"; try it as Korean too.
-        const tries = [...new Set([pw, engToKor(pw), engToKor(pw.toLowerCase())])];
+        const tries = [...new Set([pw, engToKor(pw), engToKor(pw.toLowerCase()), korToEng(pw), pw.toLowerCase(), korToEng(pw).toLowerCase()])];
         let raw = null;
         for (const t of tries) { const r = await deriveRaw(t); if (await tryKey(r)) { raw = r; break; } }
         if (raw) {
@@ -1315,7 +1339,7 @@ function unlock() {
 async function importSeed() {
   if (store.get("seedDone", false)) return;
   try {
-    const r = await fetch("data/seed.bin"); if (!r.ok) return;
+    const r = await fetch("data/seed.bin?v=" + LOCK.dv); if (!r.ok) return;
     const s = JSON.parse(await decryptBuf(await r.arrayBuffer()));
     const n = mergeBackup(s);
     store.set("seedDone", true);
